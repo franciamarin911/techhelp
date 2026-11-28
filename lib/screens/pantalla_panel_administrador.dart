@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/models/perfil_usuario.dart';
-import 'package:techhelp/screens/pantalla_detalle_ticket.dart';
 import 'package:techhelp/utils/navegacion.dart';
 
 class PantallaPanelAdministrador extends StatelessWidget {
@@ -33,15 +32,6 @@ class PantallaPanelAdministrador extends StatelessWidget {
             Text('Rol: ${perfil.rol}'),
             const SizedBox(height: 16),
             const Text('Aquí irán los conteos y la lista general (Etapa 8).'),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const PantallaDetalleTicket(),
-                ),
-              ),
-              child: const Text('Ver detalle de ejemplo'),
-            ),
           ],
         ),
       ),

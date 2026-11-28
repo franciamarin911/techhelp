@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/models/ticket.dart';
+import 'package:techhelp/screens/pantalla_detalle_ticket.dart';
 import 'package:techhelp/screens/pantalla_nuevo_ticket.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
 import 'package:techhelp/utils/navegacion.dart';
@@ -40,6 +41,20 @@ class _EstadoPantallaInicioSolicitante
     } catch (_) {
       // El error ya se muestra en pantalla; aquí solo se termina el giro.
     }
+  }
+
+  Future<void> _abrirDetalle(Ticket ticket) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PantallaDetalleTicket(
+          idDelTicket: ticket.id,
+          perfil: widget.perfil,
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+    _recargarLaLista();
   }
 
   Future<void> _abrirFormularioDeNuevaSolicitud() async {
@@ -175,8 +190,10 @@ class _EstadoPantallaInicioSolicitante
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: tickets.length,
             separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (_, posicion) =>
-                TarjetaTicket(ticket: tickets[posicion]),
+            itemBuilder: (_, posicion) => TarjetaTicket(
+              ticket: tickets[posicion],
+              alTocar: () => _abrirDetalle(tickets[posicion]),
+            ),
           ),
         );
       },
