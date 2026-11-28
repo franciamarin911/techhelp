@@ -219,6 +219,31 @@ class ServicioTickets {
   }
 
   // ---------------------------------------------------------------
+  // ADMINISTRADOR
+  // ---------------------------------------------------------------
+
+  /// Todas las solicitudes del sistema, de la más reciente a la más antigua.
+  ///
+  /// Quien decide qué filas se devuelven es la seguridad (RLS) de la base de
+  /// datos: solo el administrador recibe todas; los demás roles recibirían
+  /// únicamente lo que ya tienen permitido ver.
+  static Future<List<Ticket>> listarTodosLosTickets() async {
+    _obtenerIdDelUsuarioActual();
+
+    try {
+      final filas = await ServicioSupabase.cliente
+          .from('tickets')
+          .select()
+          .order('creado_en', ascending: false);
+
+      return filas.map((fila) => Ticket.desdeMapa(fila)).toList();
+    } on PostgrestException catch (error) {
+      throw ErrorTickets(_traducirErrorDeLaBaseDeDatos(error));
+    } catch (_) {
+      throw const ErrorTickets(_mensajeSinConexion);
+    }
+  }
+  // ---------------------------------------------------------------
   // Apoyo interno
   // ---------------------------------------------------------------
 
