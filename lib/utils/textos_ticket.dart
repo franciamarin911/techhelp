@@ -24,4 +24,30 @@ class TextosTicket {
 
   static String categoria(String clave) =>
       CategoriasTicket.nombresVisibles[clave] ?? clave;
+
+  /// Siguiente estado permitido según el flujo de atención.
+  /// Devuelve null si ya no hay un paso siguiente (por ejemplo "resuelto").
+  /// Nota: de "pendiente" a "asignado" se pasa tomando la solicitud.
+  static String? estadoSiguiente(String estadoActual) {
+    switch (estadoActual) {
+      case EstadosTicket.asignado:
+        return EstadosTicket.enProceso;
+      case EstadosTicket.enProceso:
+        return EstadosTicket.resuelto;
+      default:
+        return null;
+    }
+  }
+
+  /// Texto del botón que lleva al estado siguiente.
+  static String textoDelBotonParaAvanzarA(String estadoNuevo) {
+    switch (estadoNuevo) {
+      case EstadosTicket.enProceso:
+        return 'Comenzar atención (pasar a En proceso)';
+      case EstadosTicket.resuelto:
+        return 'Marcar como resuelto';
+      default:
+        return 'Actualizar estado';
+    }
+  }
 }
