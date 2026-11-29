@@ -1,7 +1,9 @@
 /// Reglas para validar lo que escribe la persona en los formularios.
 /// Cada función devuelve un mensaje de error, o null si el dato es válido.
 class Validaciones {
-  Validaciones._();
+  /// Cuenta los caracteres igual que la base de datos (códigos Unicode).
+  /// Un emoji puede valer más de 1, igual que en Supabase.
+  static int contarCaracteres(String texto) => texto.runes.length;
 
   // ---- Inicio de sesión ----
 
@@ -81,12 +83,12 @@ class Validaciones {
       return mensajeSiEstaVacio;
     }
 
-    if (texto.length < minimoDeCaracteres) {
+    if (contarCaracteres(texto) < minimoDeCaracteres) {
       return '$nombreDelCampo debe tener al menos $minimoDeCaracteres '
           'caracteres.';
     }
 
-    if (texto.length > maximoDeCaracteres) {
+    if (contarCaracteres(texto) > maximoDeCaracteres) {
       return '$nombreDelCampo no puede pasar de $maximoDeCaracteres '
           'caracteres.';
     }

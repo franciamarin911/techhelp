@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
 import 'package:techhelp/utils/constantes_app.dart';
+import 'package:techhelp/utils/limitador_de_caracteres.dart';
 import 'package:techhelp/utils/textos_ticket.dart';
 import 'package:techhelp/utils/validaciones.dart';
 
@@ -22,6 +23,18 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
 
   bool _estaGuardando = false;
   String? _mensajeDeError;
+
+    @override
+  void initState() {
+    super.initState();
+    _controladorDelTitulo.addListener(_actualizarContadores);
+    _controladorDeLaDescripcion.addListener(_actualizarContadores);
+    _controladorDeLaUbicacion.addListener(_actualizarContadores);
+  }
+
+  void _actualizarContadores() {
+    setState(() {});
+  }
 
   @override
   void dispose() {
@@ -78,31 +91,35 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextFormField(
+                                TextFormField(
                   controller: _controladorDelTitulo,
                   enabled: !_estaGuardando,
-                  maxLength: 80,
+                  inputFormatters: const [LimitadorDeCaracteres(80)],
                   textInputAction: TextInputAction.next,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Título',
                     hintText: 'Ej. Proyector no enciende',
+                    counterText:
+                        '${Validaciones.contarCaracteres(_controladorDelTitulo.text)}/80',
                   ),
                   validator: Validaciones.validarTitulo,
                 ),
                 const SizedBox(height: 12),
-                TextFormField(
+                                TextFormField(
                   controller: _controladorDeLaDescripcion,
                   enabled: !_estaGuardando,
-                  maxLength: 500,
+                  inputFormatters: const [LimitadorDeCaracteres(500)],
                   minLines: 3,
                   maxLines: 5,
                   keyboardType: TextInputType.multiline,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Descripción',
                     hintText: 'Cuéntanos qué ocurre',
                     alignLabelWithHint: true,
+                    counterText:
+                        '${Validaciones.contarCaracteres(_controladorDeLaDescripcion.text)}/500',
                   ),
                   validator: Validaciones.validarDescripcion,
                 ),
@@ -147,15 +164,17 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
                   validator: Validaciones.validarOpcionElegida,
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                                TextFormField(
                   controller: _controladorDeLaUbicacion,
                   enabled: !_estaGuardando,
-                  maxLength: 80,
+                  inputFormatters: const [LimitadorDeCaracteres(80)],
                   textInputAction: TextInputAction.done,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Ubicación',
                     hintText: 'Ej. Aula 204, Laboratorio 3, Biblioteca',
+                    counterText:
+                        '${Validaciones.contarCaracteres(_controladorDeLaUbicacion.text)}/80',
                   ),
                   validator: Validaciones.validarUbicacion,
                 ),

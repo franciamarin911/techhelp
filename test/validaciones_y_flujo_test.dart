@@ -66,6 +66,17 @@ void main() {
       expect(Validaciones.validarOpcionElegida(''), isNotNull);
       expect(Validaciones.validarOpcionElegida('alta'), isNull);
     });
+        test('cuenta los emojis igual que la base de datos', () {
+      // "😀" vale 1 código Unicode (aunque ocupe 2 piezas internas de Dart).
+      expect(Validaciones.contarCaracteres('😀'), 1);
+      expect(Validaciones.validarDescripcion('😀' * 500), isNull);
+      expect(Validaciones.validarDescripcion('😀' * 501), isNotNull);
+    });
+
+    test('las tildes y la eñe cuentan como un solo carácter', () {
+      expect(Validaciones.contarCaracteres('ñandú'), 5);
+      expect(Validaciones.validarTitulo('ñandú'), isNull);
+    });
   });
 
   group('Flujo de estados de la solicitud', () {
