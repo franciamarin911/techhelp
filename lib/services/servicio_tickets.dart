@@ -273,6 +273,12 @@ class ServicioTickets {
     if (error.code == 'P0001') {
       return 'Ese cambio de estado no está permitido.';
     }
+    
+    // PGRST301 = el token de sesión venció o no es válido.
+    if (error.code == 'PGRST301' ||
+        error.message.toLowerCase().contains('jwt')) {
+      return 'Tu sesión venció. Cierra sesión e inicia de nuevo.';
+    }
 
     return 'Ocurrió un problema con el servidor. Inténtalo de nuevo.';
   }
