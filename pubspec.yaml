@@ -1,5 +1,5 @@
 name: techhelp
-description: "A new Flutter project."
+description: "TECHHELP: prototipo académico de gestión de solicitudes de soporte técnico (UNIVALLE, sede La Paz)."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
