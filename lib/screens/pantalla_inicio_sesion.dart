@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/services/servicio_autenticacion.dart';
+import 'package:techhelp/utils/movimiento.dart';
 import 'package:techhelp/utils/navegacion.dart';
 import 'package:techhelp/utils/tema_app.dart';
 import 'package:techhelp/utils/validaciones.dart';
+import 'package:techhelp/widgets/boton_principal.dart';
+import 'package:techhelp/widgets/boton_tema.dart';
+import 'package:techhelp/widgets/entrada_escalonada.dart';
 
 class PantallaInicioSesion extends StatefulWidget {
   const PantallaInicioSesion({super.key});
@@ -61,103 +65,141 @@ class _EstadoPantallaInicioSesion extends State<PantallaInicioSesion> {
 
   @override
   Widget build(BuildContext context) {
-    final colorDelError = Theme.of(context).colorScheme.error;
+    final esquema = Theme.of(context).colorScheme;
 
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           child: Form(
             key: _claveDelFormulario,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                                const SizedBox(height: 40),
-                const Icon(
-                  Icons.support_agent,
-                  size: 56,
-                  color: TemaApp.colorPrimario,
+                const Align(
+                  alignment: Alignment.centerRight,
+                  child: BotonTema(),
                 ),
-                const SizedBox(height: 12),
-                const Text(
-                  'TECHHELP',
-                  style: TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w700,
-                    color: TemaApp.colorPrimario,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text('Soporte técnico para la comunidad universitaria'),
-                const SizedBox(height: 32),
-                TextFormField(
-                  controller: _controladorDelCorreo,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enabled: !_estaIniciandoSesion,
-                  decoration: const InputDecoration(
-                    labelText: 'Correo',
-                    hintText: 'nombre@ejemplo.com',
-                  ),
-                  validator: Validaciones.validarCorreo,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _controladorDeLaContrasena,
-                  obscureText: _ocultarContrasena,
-                  textInputAction: TextInputAction.done,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enabled: !_estaIniciandoSesion,
-                  onFieldSubmitted: (_) => _iniciarSesion(),
-                  decoration: InputDecoration(
-                    labelText: 'Contraseña',
-                    suffixIcon: IconButton(
-                      tooltip: _ocultarContrasena
-                          ? 'Mostrar contraseña'
-                          : 'Ocultar contraseña',
-                      icon: Icon(
-                        _ocultarContrasena
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
+                const SizedBox(height: 24),
+                EntradaEscalonada(
+                  posicion: 0,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: esquema.primary,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Icon(
+                          Icons.support_agent,
+                          size: 30,
+                          color: esquema.onPrimary,
+                        ),
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _ocultarContrasena = !_ocultarContrasena;
-                        });
-                      },
-                    ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'TECHHELP',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.8,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Pide ayuda técnica y sigue tu solicitud.',
+                        style: TextStyle(
+                          color: context.coloresTechhelp.textoSecundario,
+                        ),
+                      ),
+                    ],
                   ),
-                  validator: Validaciones.validarContrasena,
-                ),
-                const SizedBox(height: 16),
-                if (_mensajeDeError != null) ...[
-                  Text(
-                    _mensajeDeError!,
-                    style: TextStyle(
-                      color: colorDelError,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                FilledButton(
-                  onPressed: _estaIniciandoSesion ? null : _iniciarSesion,
-                  child: _estaIniciandoSesion
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(strokeWidth: 3),
-                        )
-                      : const Text('Iniciar sesión'),
                 ),
                 const SizedBox(height: 32),
-                const Text(
+                EntradaEscalonada(
+                  posicion: 1,
+                  child: Column(
+                    children: [
+                      TextFormField(
+                        controller: _controladorDelCorreo,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        enabled: !_estaIniciandoSesion,
+                        decoration: const InputDecoration(
+                          labelText: 'Correo',
+                          hintText: 'nombre@ejemplo.com',
+                        ),
+                        validator: Validaciones.validarCorreo,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _controladorDeLaContrasena,
+                        obscureText: _ocultarContrasena,
+                        textInputAction: TextInputAction.done,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        enabled: !_estaIniciandoSesion,
+                        onFieldSubmitted: (_) => _iniciarSesion(),
+                        decoration: InputDecoration(
+                          labelText: 'Contraseña',
+                          suffixIcon: IconButton(
+                            tooltip: _ocultarContrasena
+                                ? 'Mostrar contraseña'
+                                : 'Ocultar contraseña',
+                            icon: Icon(
+                              _ocultarContrasena
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed: () {
+                              setState(() {
+                                _ocultarContrasena = !_ocultarContrasena;
+                              });
+                            },
+                          ),
+                        ),
+                        validator: Validaciones.validarContrasena,
+                      ),
+                    ],
+                  ),
+                ),
+                AnimatedSize(
+                  duration: Movimiento.duracion(context, Movimiento.normal),
+                  alignment: Alignment.topCenter,
+                  child: _mensajeDeError == null
+                      ? const SizedBox(width: double.infinity, height: 16)
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Text(
+                            _mensajeDeError!,
+                            style: TextStyle(
+                              color: esquema.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                ),
+                EntradaEscalonada(
+                  posicion: 2,
+                  child: BotonPrincipal(
+                    texto: 'Iniciar sesión',
+                    estaCargando: _estaIniciandoSesion,
+                    alPresionar: _iniciarSesion,
+                  ),
+                ),
+                const SizedBox(height: 32),
+                Text(
                   'Prototipo académico independiente. No es una plataforma '
                   'oficial. Datos ficticios.',
-                  style: TextStyle(fontSize: 12),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.coloresTechhelp.textoSecundario,
+                  ),
                 ),
               ],
             ),
