@@ -19,7 +19,19 @@ class TemaApp {
     return ThemeData(
       useMaterial3: true,
       colorScheme: esquemaDeColores,
-      scaffoldBackgroundColor: colorFondo,
+      
+            cardTheme: CardThemeData(
+        color: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: Color(0xFFD5DBE5)),
+        ),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: colorFondo,
         foregroundColor: colorTextoPrincipal,
