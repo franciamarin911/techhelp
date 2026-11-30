@@ -32,3 +32,25 @@ class CategoriasTicket {
     'otro': 'Otro',
   };
 }
+
+/// Dominios de correo con permiso de registro.
+/// Deben coincidir con la función dominios_permitidos() de Supabase.
+class DominiosPermitidos {
+  DominiosPermitidos._();
+
+  static const List<String> registro = [
+    'est.univalle.edu',
+    'gmail.com', // TEMPORAL: solo para pruebas. Quitar antes de entregar.
+  ];
+
+  /// Dominio que se muestra como ejemplo a la persona.
+  static const String ejemplo = 'est.univalle.edu';
+}
+
+/// Direcciones a las que regresa la app desde los enlaces del correo.
+class EnlacesApp {
+  EnlacesApp._();
+
+  static const String confirmacionDeRegistro = 'techhelp://callback/confirmar';
+  static const String recuperacionDeContrasena = 'techhelp://callback/recuperar';
+}

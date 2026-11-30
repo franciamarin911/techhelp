@@ -1,3 +1,4 @@
+import 'package:techhelp/utils/constantes_app.dart';
 /// Reglas para validar lo que escribe la persona en los formularios.
 /// Cada función devuelve un mensaje de error, o null si el dato es válido.
 class Validaciones {
@@ -66,6 +67,68 @@ class Validaciones {
   static String? validarOpcionElegida(String? opcionElegida) {
     if (opcionElegida == null || opcionElegida.isEmpty) {
       return 'Selecciona una opción.';
+    }
+    return null;
+  }
+
+    // ---- Registro y contraseñas ----
+
+  static String? validarCorreoInstitucional(String? valorEscrito) {
+    final errorDeFormato = validarCorreo(valorEscrito);
+    if (errorDeFormato != null) return errorDeFormato;
+
+    final dominioEscrito = valorEscrito!.trim().toLowerCase().split('@').last;
+
+    if (!DominiosPermitidos.registro.contains(dominioEscrito)) {
+      return 'Usa tu correo institucional, por ejemplo '
+          'juan.perez@${DominiosPermitidos.ejemplo}';
+    }
+
+    return null;
+  }
+
+  static String? validarNombreCompleto(String? valorEscrito) {
+    return _validarTexto(
+      valorEscrito,
+      mensajeSiEstaVacio: 'Escribe tu nombre completo.',
+      nombreDelCampo: 'El nombre',
+      minimoDeCaracteres: 2,
+      maximoDeCaracteres: 80,
+    );
+  }
+
+  /// Contraseña al crear o cambiar: mínimo 8, con letras y números.
+  static String? validarContrasenaNueva(String? valorEscrito) {
+    final contrasena = valorEscrito ?? '';
+
+    if (contrasena.isEmpty) {
+      return 'Crea una contraseña.';
+    }
+    if (contrasena.length < 8) {
+      return 'Debe tener al menos 8 caracteres.';
+    }
+    if (contrasena.length > 72) {
+      return 'No puede pasar de 72 caracteres.';
+    }
+
+    final tieneLetras = RegExp(r'[A-Za-z]').hasMatch(contrasena);
+    final tieneNumeros = RegExp(r'[0-9]').hasMatch(contrasena);
+    if (!tieneLetras || !tieneNumeros) {
+      return 'Debe incluir letras y números.';
+    }
+
+    return null;
+  }
+
+  static String? validarConfirmacionDeContrasena(
+    String? confirmacionEscrita,
+    String contrasenaOriginal,
+  ) {
+    if (confirmacionEscrita == null || confirmacionEscrita.isEmpty) {
+      return 'Repite la contraseña.';
+    }
+    if (confirmacionEscrita != contrasenaOriginal) {
+      return 'Las contraseñas no coinciden.';
     }
     return null;
   }
