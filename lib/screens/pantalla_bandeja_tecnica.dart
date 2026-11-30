@@ -1,9 +1,15 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/models/ticket.dart';
 import 'package:techhelp/screens/pantalla_detalle_ticket.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
 import 'package:techhelp/utils/navegacion.dart';
+import 'package:techhelp/widgets/boton_principal.dart';
+import 'package:techhelp/widgets/boton_tema.dart';
+import 'package:techhelp/widgets/entrada_escalonada.dart';
+import 'package:techhelp/widgets/esqueletos.dart';
+import 'package:techhelp/widgets/estados_de_pantalla.dart';
 import 'package:techhelp/widgets/tarjeta_ticket.dart';
 
 class PantallaBandejaTecnica extends StatefulWidget {
@@ -66,6 +72,7 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
     String mensajeParaLaPersona;
     try {
       await ServicioTickets.tomarTicket(ticket.id);
+      HapticFeedback.mediumImpact();
       mensajeParaLaPersona = 'Solicitud tomada. Ahora está en "Mis casos".';
     } on ErrorTickets catch (error) {
       mensajeParaLaPersona = error.mensaje;
@@ -89,6 +96,7 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
         appBar: AppBar(
           title: const Text('Bandeja técnica'),
           actions: [
+            const BotonTema(),
             IconButton(
               tooltip: 'Actualizar',
               icon: const Icon(Icons.refresh),
@@ -108,38 +116,21 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
           ),
         ),
         body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: TabBarView(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                child: Text(
-                  'Hola, ${widget.perfil.nombreCompleto}',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+              _construirLista(
+                futuro: _futuroDeLosSinAsignar,
+                tituloSiEstaVacia: 'No hay solicitudes sin asignar.',
+                detalleSiEstaVacia:
+                    'Cuando alguien cree una solicitud, aparecerá aquí.',
+                conBotonParaTomar: true,
               ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _construirLista(
-                      futuro: _futuroDeLosSinAsignar,
-                      tituloSiEstaVacia: 'No hay solicitudes sin asignar.',
-                      detalleSiEstaVacia:
-                          'Cuando alguien cree una solicitud, aparecerá aquí.',
-                      conBotonParaTomar: true,
-                    ),
-                    _construirLista(
-                      futuro: _futuroDeMisCasos,
-                      tituloSiEstaVacia: 'Aún no tienes casos asignados.',
-                      detalleSiEstaVacia:
-                          'Toma una solicitud desde la pestaña "Sin asignar".',
-                      conBotonParaTomar: false,
-                    ),
-                  ],
-                ),
+              _construirLista(
+                futuro: _futuroDeMisCasos,
+                tituloSiEstaVacia: 'Aún no tienes casos asignados.',
+                detalleSiEstaVacia:
+                    'Toma una solicitud desde la pestaña "Sin asignar".',
+                conBotonParaTomar: false,
               ),
             ],
           ),
@@ -158,37 +149,19 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
       future: futuro,
       builder: (contexto, instantanea) {
         if (instantanea.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return const Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: EsqueletosDeTarjetas(),
+          );
         }
 
         if (instantanea.hasError) {
           final error = instantanea.error;
-          final mensaje = error is ErrorTickets
-              ? error.mensaje
-              : 'Ocurrió un problema al cargar las solicitudes.';
-
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    mensaje,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _recargarListas,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(180, 48),
-                    ),
-                    child: const Text('Reintentar'),
-                  ),
-                ],
-              ),
-            ),
+          return EstadoDeError(
+            mensaje: error is ErrorTickets
+                ? error.mensaje
+                : 'Ocurrió un problema al cargar las solicitudes.',
+            alReintentar: _recargarListas,
           );
         }
 
@@ -199,21 +172,12 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
             onRefresh: _actualizarDeslizando,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(32),
               children: [
-                const SizedBox(height: 60),
-                const Icon(Icons.inbox_outlined, size: 56),
-                const SizedBox(height: 12),
-                Text(
-                  tituloSiEstaVacia,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
+                EstadoVacio(
+                  icono: Icons.inbox_outlined,
+                  titulo: tituloSiEstaVacia,
+                  detalle: detalleSiEstaVacia,
                 ),
-                const SizedBox(height: 4),
-                Text(detalleSiEstaVacia, textAlign: TextAlign.center),
               ],
             ),
           );
@@ -223,35 +187,34 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
           onRefresh: _actualizarDeslizando,
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
             itemCount: tickets.length,
             separatorBuilder: (_, _) => const SizedBox(height: 16),
             itemBuilder: (_, posicion) {
               final ticket = tickets[posicion];
 
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TarjetaTicket(
-                    ticket: ticket,
-                    alTocar: () => _abrirDetalle(ticket),
-                  ),
-                  if (conBotonParaTomar) ...[
-                    const SizedBox(height: 8),
-                    FilledButton(
-                      onPressed: _idDeLaSolicitudQueSeEstaTomando == null
-                          ? () => _tomarSolicitudDesdeLaLista(ticket)
-                          : null,
-                      child: _idDeLaSolicitudQueSeEstaTomando == ticket.id
-                          ? const SizedBox(
-                              height: 22,
-                              width: 22,
-                              child: CircularProgressIndicator(strokeWidth: 3),
-                            )
-                          : const Text('Tomar solicitud'),
+              return EntradaEscalonada(
+                posicion: posicion,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TarjetaTicket(
+                      ticket: ticket,
+                      alTocar: () => _abrirDetalle(ticket),
                     ),
+                    if (conBotonParaTomar) ...[
+                      const SizedBox(height: 8),
+                      BotonPrincipal(
+                        texto: 'Tomar solicitud',
+                        estaCargando:
+                            _idDeLaSolicitudQueSeEstaTomando == ticket.id,
+                        alPresionar: _idDeLaSolicitudQueSeEstaTomando == null
+                            ? () => _tomarSolicitudDesdeLaLista(ticket)
+                            : null,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               );
             },
           ),

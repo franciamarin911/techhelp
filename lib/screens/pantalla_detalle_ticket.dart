@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/models/ticket.dart';
@@ -5,8 +6,15 @@ import 'package:techhelp/services/servicio_perfiles.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
 import 'package:techhelp/utils/constantes_app.dart';
 import 'package:techhelp/utils/formato_fechas.dart';
+import 'package:techhelp/utils/tema_app.dart';
 import 'package:techhelp/utils/textos_ticket.dart';
+import 'package:techhelp/widgets/boton_principal.dart';
+import 'package:techhelp/widgets/boton_tema.dart';
+import 'package:techhelp/widgets/entrada_escalonada.dart';
+import 'package:techhelp/widgets/esqueletos.dart';
+import 'package:techhelp/widgets/estados_de_pantalla.dart';
 import 'package:techhelp/widgets/etiqueta_estado.dart';
+import 'package:techhelp/widgets/linea_de_tiempo_ticket.dart';
 
 /// Detalle de una solicitud. Lo ven los tres roles, pero solo el técnico
 /// responsable (o el que puede tomarla) ve los botones de acción.
@@ -87,6 +95,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
       if (!mounted) return;
 
+      HapticFeedback.mediumImpact();
       setState(() {
         _ticket = ticketActualizado;
         if (ticketActualizado.asignadoA == widget.perfil.id) {
@@ -159,18 +168,49 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
     return respuesta == true;
   }
 
+  List<PasoDeLinea> _construirPasosDelHistorial(Ticket ticket) {
+    final tieneTecnico = ticket.asignadoA != null;
+    final estaResuelto = ticket.estado == EstadosTicket.resuelto;
+    final llegoAEnProceso =
+        ticket.estado == EstadosTicket.enProceso || estaResuelto;
+
+    return [
+      PasoDeLinea(
+        titulo: 'Creada',
+        detalle: '${_nombreDelSolicitante ?? 'Solicitante'} · '
+            '${FormatoFechas.fechaYHora(ticket.creadoEn)}',
+        completado: true,
+      ),
+      PasoDeLinea(
+        titulo: 'Aceptada por un técnico',
+        detalle: tieneTecnico
+            ? (_nombreDelTecnico ?? 'Sin información')
+            : 'Esperando técnico',
+        completado: tieneTecnico,
+      ),
+      PasoDeLinea(titulo: 'En proceso', completado: llegoAEnProceso),
+      PasoDeLinea(
+        titulo: 'Resuelta',
+        detalle: estaResuelto
+            ? FormatoFechas.fechaYHora(ticket.actualizadoEn)
+            : null,
+        completado: estaResuelto,
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Detalle de la solicitud'),
+        title: const Text('Detalle'),
         actions: [
+          const BotonTema(),
           IconButton(
             tooltip: 'Actualizar',
             icon: const Icon(Icons.refresh),
-            onPressed: (_estaCargando || _estaActualizando)
-                ? null
-                : _cargarDatos,
+            onPressed:
+                (_estaCargando || _estaActualizando) ? null : _cargarDatos,
           ),
         ],
       ),
@@ -180,95 +220,120 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
   Widget _construirCuerpo() {
     if (_estaCargando) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CajaEsqueleto(alto: 28, ancho: 240),
+            SizedBox(height: 12),
+            CajaEsqueleto(alto: 24, ancho: 90, radio: 99),
+            SizedBox(height: 20),
+            TarjetaEsqueleto(),
+            SizedBox(height: 12),
+            TarjetaEsqueleto(),
+          ],
+        ),
+      );
     }
 
     final ticket = _ticket;
 
     if (_mensajeDeErrorDeCarga != null || ticket == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _mensajeDeErrorDeCarga ??
-                    'No se pudo cargar la solicitud. Inténtalo de nuevo.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _cargarDatos,
-                style: FilledButton.styleFrom(minimumSize: const Size(180, 48)),
-                child: const Text('Reintentar'),
-              ),
-            ],
-          ),
-        ),
+      return EstadoDeError(
+        mensaje: _mensajeDeErrorDeCarga ??
+            'No se pudo cargar la solicitud. Inténtalo de nuevo.',
+        alReintentar: _cargarDatos,
       );
     }
+
+    final colores = context.coloresTechhelp;
 
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text(
-          ticket.titulo,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+        EntradaEscalonada(
+          posicion: 0,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                ticket.titulo,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const SizedBox(height: 10),
+              EtiquetaEstado(estado: ticket.estado),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: EtiquetaEstado(estado: ticket.estado),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: _FilaDeDato(
-              etiqueta: 'Descripción',
-              valor: ticket.descripcion,
+        const SizedBox(height: 20),
+        EntradaEscalonada(
+          posicion: 1,
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: _FilaDeDato(
+                etiqueta: 'Descripción',
+                valor: ticket.descripcion,
+                colorDeLaEtiqueta: colores.textoSecundario,
+              ),
             ),
           ),
         ),
         const SizedBox(height: 12),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FilaDeDato(
-                  etiqueta: 'Categoría',
-                  valor: TextosTicket.categoria(ticket.categoria),
-                ),
-                _FilaDeDato(
-                  etiqueta: 'Prioridad',
-                  valor: TextosTicket.prioridad(ticket.prioridad),
-                ),
-                _FilaDeDato(etiqueta: 'Ubicación', valor: ticket.ubicacion),
-                _FilaDeDato(
-                  etiqueta: 'Solicitante',
-                  valor: _nombreDelSolicitante ?? 'Sin información',
-                ),
-                _FilaDeDato(
-                  etiqueta: 'Técnico asignado',
-                  valor: ticket.asignadoA == null
-                      ? 'Aún no asignado'
-                      : (_nombreDelTecnico ?? 'Sin información'),
-                ),
-                _FilaDeDato(
-                  etiqueta: 'Creada',
-                  valor: FormatoFechas.fechaYHora(ticket.creadoEn),
-                ),
-                _FilaDeDato(
-                  etiqueta: 'Última actualización',
-                  valor: FormatoFechas.fechaYHora(ticket.actualizadoEn),
-                ),
-              ],
+        EntradaEscalonada(
+          posicion: 2,
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _FilaDeDato(
+                    etiqueta: 'Categoría',
+                    valor: TextosTicket.categoria(ticket.categoria),
+                    colorDeLaEtiqueta: colores.textoSecundario,
+                  ),
+                  _FilaDeDato(
+                    etiqueta: 'Prioridad',
+                    valor: TextosTicket.prioridad(ticket.prioridad),
+                    colorDeLaEtiqueta: colores.textoSecundario,
+                  ),
+                  _FilaDeDato(
+                    etiqueta: 'Ubicación',
+                    valor: ticket.ubicacion,
+                    colorDeLaEtiqueta: colores.textoSecundario,
+                    esLaUltima: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        EntradaEscalonada(
+          posicion: 3,
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Historial',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colores.textoSecundario,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  LineaDeTiempoTicket(pasos: _construirPasosDelHistorial(ticket)),
+                ],
+              ),
             ),
           ),
         ),
@@ -295,49 +360,40 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
     return [
       const SizedBox(height: 12),
-      Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Atención (solo técnico)',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 12),
-              if (_mensajeDeErrorDeAccion != null) ...[
-                Text(
-                  _mensajeDeErrorDeAccion!,
-                  style: TextStyle(
-                    color: colorDelError,
-                    fontWeight: FontWeight.w600,
-                  ),
+      EntradaEscalonada(
+        posicion: 4,
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Atención (solo técnico)',
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 12),
+                if (_mensajeDeErrorDeAccion != null) ...[
+                  Text(
+                    _mensajeDeErrorDeAccion!,
+                    style: TextStyle(
+                      color: colorDelError,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                BotonPrincipal(
+                  texto: puedeTomarla
+                      ? 'Tomar esta solicitud'
+                      : TextosTicket.textoDelBotonParaAvanzarA(estadoSiguiente!),
+                  estaCargando: _estaActualizando,
+                  alPresionar: puedeTomarla
+                      ? _tomarSolicitud
+                      : () => _avanzarAlSiguienteEstado(estadoSiguiente!),
+                ),
               ],
-              FilledButton(
-                onPressed: _estaActualizando
-                    ? null
-                    : (puedeTomarla
-                        ? _tomarSolicitud
-                        : () => _avanzarAlSiguienteEstado(estadoSiguiente!)),
-                child: _estaActualizando
-                    ? const SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(strokeWidth: 3),
-                      )
-                    : Text(
-                        puedeTomarla
-                            ? 'Tomar esta solicitud'
-                            : TextosTicket.textoDelBotonParaAvanzarA(
-                                estadoSiguiente!,
-                              ),
-                      ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -349,22 +405,26 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 class _FilaDeDato extends StatelessWidget {
   final String etiqueta;
   final String valor;
+  final Color colorDeLaEtiqueta;
+  final bool esLaUltima;
 
-  const _FilaDeDato({required this.etiqueta, required this.valor});
+  const _FilaDeDato({
+    required this.etiqueta,
+    required this.valor,
+    required this.colorDeLaEtiqueta,
+    this.esLaUltima = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.only(bottom: esLaUltima ? 0 : 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             etiqueta,
-            style: TextStyle(
-              fontSize: 13,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 13, color: colorDeLaEtiqueta),
           ),
           const SizedBox(height: 2),
           Text(valor, style: const TextStyle(fontSize: 16)),
