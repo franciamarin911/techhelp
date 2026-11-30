@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:techhelp/utils/tema_app.dart';
+import 'package:techhelp/widgets/contador_animado.dart';
 
-/// Tarjeta pequeña que muestra un título y una cantidad.
-/// Ejemplo: "Pendientes" con el número 4.
+/// Tarjeta con un título y una cantidad que sube animada.
 class TarjetaConteo extends StatelessWidget {
   final String titulo;
   final int cantidad;
@@ -17,9 +18,8 @@ class TarjetaConteo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -27,15 +27,16 @@ class TarjetaConteo extends StatelessWidget {
               titulo,
               style: TextStyle(
                 fontSize: 13,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                color: context.coloresTechhelp.textoSecundario,
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              '$cantidad',
-              style: TextStyle(
-                fontSize: 28,
+            ContadorAnimado(
+              valor: cantidad,
+              estilo: TextStyle(
+                fontSize: 32,
                 fontWeight: FontWeight.w700,
+                letterSpacing: -0.5,
                 color: colorDelNumero,
               ),
             ),

@@ -1,8 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/models/ticket.dart';
 import 'package:techhelp/utils/formato_fechas.dart';
+import 'package:techhelp/utils/tema_app.dart';
 import 'package:techhelp/utils/textos_ticket.dart';
 import 'package:techhelp/widgets/etiqueta_estado.dart';
+import 'package:techhelp/widgets/presionable.dart';
 
 /// Tarjeta que resume una solicitud dentro de una lista.
 class TarjetaTicket extends StatelessWidget {
@@ -17,52 +20,59 @@ class TarjetaTicket extends StatelessWidget {
   Widget build(BuildContext context) {
     final estiloSecundario = TextStyle(
       fontSize: 13,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      color: context.coloresTechhelp.textoSecundario,
     );
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: alTocar,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      ticket.titulo,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+    return Presionable(
+      activo: alTocar != null,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: alTocar == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  alTocar!();
+                },
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        ticket.titulo,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  EtiquetaEstado(estado: ticket.estado),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '${TextosTicket.categoria(ticket.categoria)} · '
-                '${ticket.ubicacion}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: estiloSecundario,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Prioridad: ${TextosTicket.prioridad(ticket.prioridad)} · '
-                '${FormatoFechas.fechaYHora(ticket.creadoEn)}',
-                style: estiloSecundario,
-              ),
-            ],
+                    const SizedBox(width: 8),
+                    EtiquetaEstado(estado: ticket.estado),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${TextosTicket.categoria(ticket.categoria)} · '
+                  '${ticket.ubicacion}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: estiloSecundario,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Prioridad ${TextosTicket.prioridad(ticket.prioridad).toLowerCase()} · '
+                  '${FormatoFechas.fechaYHora(ticket.creadoEn)}',
+                  style: estiloSecundario,
+                ),
+              ],
+            ),
           ),
         ),
       ),
