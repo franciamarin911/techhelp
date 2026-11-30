@@ -12,6 +12,7 @@ class EstadosTicket {
   static const String asignado = 'asignado';
   static const String enProceso = 'en_proceso';
   static const String resuelto = 'resuelto';
+  static const String cancelado = 'cancelado';
 }
 
 class PrioridadesTicket {

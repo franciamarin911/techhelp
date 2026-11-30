@@ -10,6 +10,7 @@ class TextosTicket {
     EstadosTicket.asignado: 'Asignado',
     EstadosTicket.enProceso: 'En proceso',
     EstadosTicket.resuelto: 'Resuelto',
+    EstadosTicket.cancelado: 'Cancelado',
   };
 
   static const Map<String, String> prioridadesVisibles = {
