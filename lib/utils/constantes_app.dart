@@ -39,8 +39,7 @@ class DominiosPermitidos {
   DominiosPermitidos._();
 
   static const List<String> registro = [
-    'est.univalle.edu',
-    'gmail.com', // TEMPORAL: solo para pruebas. Quitar antes de entregar.
+    'est.univalle.edu'
   ];
 
   /// Dominio que se muestra como ejemplo a la persona.
