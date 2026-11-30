@@ -7,6 +7,8 @@ import 'package:techhelp/utils/validaciones.dart';
 import 'package:techhelp/widgets/boton_principal.dart';
 import 'package:techhelp/widgets/boton_tema.dart';
 import 'package:techhelp/widgets/entrada_escalonada.dart';
+import 'package:techhelp/screens/pantalla_recuperar_contrasena.dart';
+import 'package:techhelp/screens/pantalla_registro.dart';
 
 class PantallaInicioSesion extends StatefulWidget {
   const PantallaInicioSesion({super.key});
@@ -191,6 +193,28 @@ class _EstadoPantallaInicioSesion extends State<PantallaInicioSesion> {
                     estaCargando: _estaIniciandoSesion,
                     alPresionar: _iniciarSesion,
                   ),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: _estaIniciandoSesion
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PantallaRecuperarContrasena(),
+                          ),
+                        ),
+                  child: const Text('¿Olvidaste tu contraseña?'),
+                ),
+                const SizedBox(height: 4),
+                OutlinedButton(
+                  onPressed: _estaIniciandoSesion
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const PantallaRegistro(),
+                          ),
+                        ),
+                  child: const Text('Crear cuenta de estudiante'),
                 ),
                 const SizedBox(height: 32),
                 Text(
