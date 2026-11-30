@@ -1,9 +1,14 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
 import 'package:techhelp/utils/constantes_app.dart';
 import 'package:techhelp/utils/limitador_de_caracteres.dart';
+import 'package:techhelp/utils/movimiento.dart';
+import 'package:techhelp/utils/tema_app.dart';
 import 'package:techhelp/utils/textos_ticket.dart';
 import 'package:techhelp/utils/validaciones.dart';
+import 'package:techhelp/widgets/boton_principal.dart';
+import 'package:techhelp/widgets/controles_seleccion.dart';
 
 class PantallaNuevoTicket extends StatefulWidget {
   const PantallaNuevoTicket({super.key});
@@ -20,11 +25,13 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
 
   String? _categoriaElegida;
   String _prioridadElegida = PrioridadesTicket.media;
+  String? _errorDeCategoria;
 
   bool _estaGuardando = false;
+  bool _envioExitoso = false;
   String? _mensajeDeError;
 
-    @override
+  @override
   void initState() {
     super.initState();
     _controladorDelTitulo.addListener(_actualizarContadores);
@@ -48,7 +55,13 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
     FocusScope.of(context).unfocus();
 
     final formularioEsValido = _claveDelFormulario.currentState!.validate();
-    if (!formularioEsValido) return;
+    final faltaLaCategoria = _categoriaElegida == null;
+
+    setState(() {
+      _errorDeCategoria = faltaLaCategoria ? 'Selecciona una categoría.' : null;
+    });
+
+    if (!formularioEsValido || faltaLaCategoria) return;
 
     setState(() {
       _estaGuardando = true;
@@ -66,6 +79,17 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
 
       if (!mounted) return;
 
+      HapticFeedback.mediumImpact();
+      setState(() {
+        _estaGuardando = false;
+        _envioExitoso = true;
+      });
+
+      // Deja ver la palomita un instante antes de volver a la lista.
+      await Future.delayed(const Duration(milliseconds: 700));
+
+      if (!mounted) return;
+
       // "true" le avisa a la pantalla anterior que se creó una solicitud.
       Navigator.of(context).pop(true);
     } on ErrorTickets catch (error) {
@@ -79,7 +103,9 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
 
   @override
   Widget build(BuildContext context) {
-    final colorDelError = Theme.of(context).colorScheme.error;
+    final esquema = Theme.of(context).colorScheme;
+    final colores = context.coloresTechhelp;
+    final estaOcupado = _estaGuardando || _envioExitoso;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Nueva solicitud')),
@@ -91,9 +117,9 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                                TextFormField(
+                TextFormField(
                   controller: _controladorDelTitulo,
-                  enabled: !_estaGuardando,
+                  enabled: !estaOcupado,
                   inputFormatters: const [LimitadorDeCaracteres(80)],
                   textInputAction: TextInputAction.next,
                   textCapitalization: TextCapitalization.sentences,
@@ -106,9 +132,9 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
                   validator: Validaciones.validarTitulo,
                 ),
                 const SizedBox(height: 12),
-                                TextFormField(
+                TextFormField(
                   controller: _controladorDeLaDescripcion,
-                  enabled: !_estaGuardando,
+                  enabled: !estaOcupado,
                   inputFormatters: const [LimitadorDeCaracteres(500)],
                   minLines: 3,
                   maxLines: 5,
@@ -124,49 +150,62 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
                   validator: Validaciones.validarDescripcion,
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _categoriaElegida,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Categoría'),
-                  hint: const Text('Selecciona una categoría'),
-                  items: CategoriasTicket.nombresVisibles.entries
-                      .map(
-                        (categoria) => DropdownMenuItem<String>(
-                          value: categoria.key,
-                          child: Text(categoria.value),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: _estaGuardando
-                      ? null
-                      : (valor) => setState(() => _categoriaElegida = valor),
-                  validator: Validaciones.validarOpcionElegida,
+                Text(
+                  'Categoría',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colores.textoSecundario,
+                  ),
                 ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: _prioridadElegida,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Prioridad'),
-                  items: TextosTicket.prioridadesVisibles.entries
-                      .map(
-                        (prioridad) => DropdownMenuItem<String>(
-                          value: prioridad.key,
-                          child: Text(prioridad.value),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: _estaGuardando
+                const SizedBox(height: 8),
+                ChipsDeOpciones<String>(
+                  opciones: CategoriasTicket.nombresVisibles,
+                  valorElegido: _categoriaElegida,
+                  alElegir: estaOcupado
                       ? null
-                      : (valor) {
-                          if (valor == null) return;
-                          setState(() => _prioridadElegida = valor);
-                        },
-                  validator: Validaciones.validarOpcionElegida,
+                      : (valor) => setState(() {
+                            _categoriaElegida = valor;
+                            _errorDeCategoria = null;
+                          }),
                 ),
-                const SizedBox(height: 16),
-                                TextFormField(
+                AnimatedSize(
+                  duration: Movimiento.duracion(context, Movimiento.normal),
+                  alignment: Alignment.topLeft,
+                  child: _errorDeCategoria == null
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            _errorDeCategoria!,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: esquema.error,
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'Prioridad',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colores.textoSecundario,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SelectorSegmentado<String>(
+                  opciones: TextosTicket.prioridadesVisibles,
+                  valorElegido: _prioridadElegida,
+                  alElegir: estaOcupado
+                      ? null
+                      : (valor) => setState(() => _prioridadElegida = valor),
+                ),
+                const SizedBox(height: 20),
+                TextFormField(
                   controller: _controladorDeLaUbicacion,
-                  enabled: !_estaGuardando,
+                  enabled: !estaOcupado,
                   inputFormatters: const [LimitadorDeCaracteres(80)],
                   textInputAction: TextInputAction.done,
                   textCapitalization: TextCapitalization.sentences,
@@ -178,31 +217,32 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
                   ),
                   validator: Validaciones.validarUbicacion,
                 ),
-                const SizedBox(height: 8),
-                if (_mensajeDeError != null) ...[
-                  Text(
-                    _mensajeDeError!,
-                    style: TextStyle(
-                      color: colorDelError,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                FilledButton(
-                  onPressed: _estaGuardando ? null : _enviarSolicitud,
-                  child: _estaGuardando
-                      ? const SizedBox(
-                          height: 22,
-                          width: 22,
-                          child: CircularProgressIndicator(strokeWidth: 3),
-                        )
-                      : const Text('Enviar solicitud'),
+                AnimatedSize(
+                  duration: Movimiento.duracion(context, Movimiento.normal),
+                  alignment: Alignment.topLeft,
+                  child: _mensajeDeError == null
+                      ? const SizedBox(width: double.infinity, height: 8)
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            _mensajeDeError!,
+                            style: TextStyle(
+                              color: esquema.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                ),
+                BotonPrincipal(
+                  texto: 'Enviar solicitud',
+                  estaCargando: _estaGuardando,
+                  mostrarExito: _envioExitoso,
+                  alPresionar: _enviarSolicitud,
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed:
-                      _estaGuardando ? null : () => Navigator.of(context).pop(),
+                      estaOcupado ? null : () => Navigator.of(context).pop(),
                   child: const Text('Cancelar'),
                 ),
               ],
