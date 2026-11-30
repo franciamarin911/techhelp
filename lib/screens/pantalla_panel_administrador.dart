@@ -7,6 +7,11 @@ import 'package:techhelp/utils/constantes_app.dart';
 import 'package:techhelp/utils/navegacion.dart';
 import 'package:techhelp/utils/tema_app.dart';
 import 'package:techhelp/utils/textos_ticket.dart';
+import 'package:techhelp/widgets/barra_distribucion.dart';
+import 'package:techhelp/widgets/boton_tema.dart';
+import 'package:techhelp/widgets/entrada_escalonada.dart';
+import 'package:techhelp/widgets/esqueletos.dart';
+import 'package:techhelp/widgets/estados_de_pantalla.dart';
 import 'package:techhelp/widgets/tarjeta_conteo.dart';
 import 'package:techhelp/widgets/tarjeta_ticket.dart';
 
@@ -94,7 +99,8 @@ class _EstadoPantallaPanelAdministrador
     };
 
     for (final ticket in todosLosTickets) {
-      conteoPorEstado[ticket.estado] = (conteoPorEstado[ticket.estado] ?? 0) + 1;
+      conteoPorEstado[ticket.estado] =
+          (conteoPorEstado[ticket.estado] ?? 0) + 1;
     }
 
     return conteoPorEstado;
@@ -104,8 +110,9 @@ class _EstadoPantallaPanelAdministrador
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Panel administrador'),
+        title: const Text('Panel'),
         actions: [
+          const BotonTema(),
           IconButton(
             tooltip: 'Actualizar',
             icon: const Icon(Icons.refresh),
@@ -123,11 +130,20 @@ class _EstadoPantallaPanelAdministrador
           future: _futuroDeLosTickets,
           builder: (contexto, instantanea) {
             if (instantanea.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: EsqueletosDeTarjetas(cantidad: 4),
+              );
             }
 
             if (instantanea.hasError) {
-              return _construirError(instantanea.error);
+              final error = instantanea.error;
+              return EstadoDeError(
+                mensaje: error is ErrorTickets
+                    ? error.mensaje
+                    : 'Ocurrió un problema al cargar las solicitudes.',
+                alReintentar: _recargarLaLista,
+              );
             }
 
             return _construirPanel(instantanea.data ?? []);
@@ -137,37 +153,15 @@ class _EstadoPantallaPanelAdministrador
     );
   }
 
-  Widget _construirError(Object? error) {
-    final mensaje = error is ErrorTickets
-        ? error.mensaje
-        : 'Ocurrió un problema al cargar las solicitudes.';
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              mensaje,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _recargarLaLista,
-              style: FilledButton.styleFrom(minimumSize: const Size(180, 48)),
-              child: const Text('Reintentar'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _construirPanel(List<Ticket> todosLosTickets) {
+    final colores = context.coloresTechhelp;
     final conteoPorEstado = _contarPorEstado(todosLosTickets);
     final ticketsFiltrados = _aplicarFiltros(todosLosTickets);
+
+    final pendientes = conteoPorEstado[EstadosTicket.pendiente] ?? 0;
+    final asignados = conteoPorEstado[EstadosTicket.asignado] ?? 0;
+    final enProceso = conteoPorEstado[EstadosTicket.enProceso] ?? 0;
+    final resueltos = conteoPorEstado[EstadosTicket.resuelto] ?? 0;
 
     return RefreshIndicator(
       onRefresh: _actualizarDeslizando,
@@ -177,55 +171,88 @@ class _EstadoPantallaPanelAdministrador
         children: [
           Text(
             'Hola, ${widget.perfil.nombreCompleto}',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 15, color: colores.textoSecundario),
           ),
           const SizedBox(height: 16),
-          TarjetaConteo(
-            titulo: 'Total de solicitudes',
-            cantidad: todosLosTickets.length,
-            colorDelNumero: TemaApp.colorPrimario,
+          EntradaEscalonada(
+            posicion: 0,
+            child: TarjetaConteo(
+              titulo: 'Total de solicitudes',
+              cantidad: todosLosTickets.length,
+              colorDelNumero: Theme.of(context).colorScheme.primary,
+            ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TarjetaConteo(
-                  titulo: 'Pendientes',
-                  cantidad: conteoPorEstado[EstadosTicket.pendiente] ?? 0,
-                  colorDelNumero: const Color(0xFF92400E),
+          EntradaEscalonada(
+            posicion: 1,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TarjetaConteo(
+                    titulo: 'Pendientes',
+                    cantidad: pendientes,
+                    colorDelNumero: colores.pendiente.texto,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TarjetaConteo(
-                  titulo: 'Asignados',
-                  cantidad: conteoPorEstado[EstadosTicket.asignado] ?? 0,
-                  colorDelNumero: const Color(0xFF1E40AF),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TarjetaConteo(
+                    titulo: 'Asignados',
+                    cantidad: asignados,
+                    colorDelNumero: colores.asignado.texto,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TarjetaConteo(
-                  titulo: 'En proceso',
-                  cantidad: conteoPorEstado[EstadosTicket.enProceso] ?? 0,
-                  colorDelNumero: const Color(0xFF5B21B6),
+          EntradaEscalonada(
+            posicion: 2,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TarjetaConteo(
+                    titulo: 'En proceso',
+                    cantidad: enProceso,
+                    colorDelNumero: colores.enProceso.texto,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TarjetaConteo(
-                  titulo: 'Resueltos',
-                  cantidad: conteoPorEstado[EstadosTicket.resuelto] ?? 0,
-                  colorDelNumero: const Color(0xFF065F46),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TarjetaConteo(
+                    titulo: 'Resueltos',
+                    cantidad: resueltos,
+                    colorDelNumero: colores.resuelto.texto,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          EntradaEscalonada(
+            posicion: 3,
+            child: BarraDistribucion(
+              segmentos: [
+                SegmentoDeBarra(
+                  cantidad: pendientes,
+                  color: colores.pendiente.texto,
+                ),
+                SegmentoDeBarra(
+                  cantidad: asignados,
+                  color: colores.asignado.texto,
+                ),
+                SegmentoDeBarra(
+                  cantidad: enProceso,
+                  color: colores.enProceso.texto,
+                ),
+                SegmentoDeBarra(
+                  cantidad: resueltos,
+                  color: colores.resuelto.texto,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
           const Text(
             'Todas las solicitudes',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
@@ -256,10 +283,7 @@ class _EstadoPantallaPanelAdministrador
           const SizedBox(height: 12),
           Text(
             'Mostrando ${ticketsFiltrados.length} de ${todosLosTickets.length}',
-            style: TextStyle(
-              fontSize: 13,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 13, color: colores.textoSecundario),
           ),
           const SizedBox(height: 12),
           ..._construirLista(todosLosTickets, ticketsFiltrados),
@@ -307,13 +331,9 @@ class _EstadoPantallaPanelAdministrador
     // No hay ninguna solicitud en todo el sistema.
     if (todosLosTickets.isEmpty) {
       return const [
-        SizedBox(height: 24),
-        Icon(Icons.inbox_outlined, size: 56),
-        SizedBox(height: 12),
-        Text(
-          'Aún no hay solicitudes en el sistema.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        EstadoVacio(
+          icono: Icons.inbox_outlined,
+          titulo: 'Aún no hay solicitudes en el sistema.',
         ),
       ];
     }
@@ -321,15 +341,10 @@ class _EstadoPantallaPanelAdministrador
     // Hay solicitudes, pero ninguna cumple los filtros elegidos.
     if (ticketsFiltrados.isEmpty) {
       return [
-        const SizedBox(height: 24),
-        const Icon(Icons.filter_alt_off_outlined, size: 56),
-        const SizedBox(height: 12),
-        const Text(
-          'Ninguna solicitud coincide con los filtros.',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        const EstadoVacio(
+          icono: Icons.filter_alt_off_outlined,
+          titulo: 'Ninguna solicitud coincide con los filtros.',
         ),
-        const SizedBox(height: 16),
         if (_hayFiltrosActivos)
           OutlinedButton(
             onPressed: _quitarFiltros,
@@ -339,8 +354,14 @@ class _EstadoPantallaPanelAdministrador
     }
 
     return [
-      for (final ticket in ticketsFiltrados) ...[
-        TarjetaTicket(ticket: ticket, alTocar: () => _abrirDetalle(ticket)),
+      for (var posicion = 0; posicion < ticketsFiltrados.length; posicion++) ...[
+        EntradaEscalonada(
+          posicion: posicion,
+          child: TarjetaTicket(
+            ticket: ticketsFiltrados[posicion],
+            alTocar: () => _abrirDetalle(ticketsFiltrados[posicion]),
+          ),
+        ),
         const SizedBox(height: 12),
       ],
     ];
