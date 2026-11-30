@@ -72,7 +72,13 @@ class _EstadoPantallaInicioSesion extends State<PantallaInicioSesion> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 56),
+                                const SizedBox(height: 40),
+                const Icon(
+                  Icons.support_agent,
+                  size: 56,
+                  color: TemaApp.colorPrimario,
+                ),
+                const SizedBox(height: 12),
                 const Text(
                   'TECHHELP',
                   style: TextStyle(
