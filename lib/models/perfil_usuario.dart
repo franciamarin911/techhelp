@@ -6,11 +6,15 @@ class PerfilUsuario {
   final String correo;
   final String rol;
 
+  /// Una cuenta desactivada no puede usar la app.
+  final bool activo;
+
   const PerfilUsuario({
     required this.id,
     required this.nombreCompleto,
     required this.correo,
     required this.rol,
+    this.activo = true,
   });
 
   /// Crea un perfil a partir de la fila que devuelve Supabase.
@@ -20,6 +24,7 @@ class PerfilUsuario {
       nombreCompleto: mapa['nombre_completo'] as String,
       correo: mapa['correo'] as String,
       rol: mapa['rol'] as String,
+      activo: (mapa['activo'] as bool?) ?? true,
     );
   }
 }

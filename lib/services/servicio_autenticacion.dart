@@ -12,12 +12,19 @@ class ErrorAutenticacion implements Exception {
   String toString() => mensaje;
 }
 
-/// Inicio de sesión, cierre de sesión y consulta del perfil con su rol.
+/// Inicio de sesión, registro, recuperación de contraseña y perfil con rol.
 class ServicioAutenticacion {
   ServicioAutenticacion._();
 
   static const String _mensajeSinConexion =
       'No se pudo conectar. Revisa tu internet e inténtalo de nuevo.';
+
+  static const String _mensajeLimiteDeCorreos =
+      'Se enviaron demasiados correos. Espera unos minutos e inténtalo '
+      'de nuevo.';
+
+  static const String _mensajeCuentaDesactivada =
+      'Tu cuenta está desactivada. Contacta al administrador.';
 
   static const List<String> _rolesValidos = [
     Roles.solicitante,
@@ -28,6 +35,23 @@ class ServicioAutenticacion {
   /// Indica si hay una sesión guardada en el teléfono.
   static bool get haySesionActiva =>
       ServicioSupabase.cliente.auth.currentSession != null;
+
+  /// Avisa cuando se inicia sesión (por ejemplo, al abrir el enlace
+  /// de confirmación del correo).
+  static Stream<void> get cuandoSeIniciaSesion =>
+      ServicioSupabase.cliente.auth.onAuthStateChange
+          .where((estado) => estado.event == AuthChangeEvent.signedIn)
+          .map<void>((_) {});
+
+  /// Avisa cuando se abre el enlace de recuperación de contraseña.
+  static Stream<void> get cuandoSeAbreEnlaceDeRecuperacion =>
+      ServicioSupabase.cliente.auth.onAuthStateChange
+          .where((estado) => estado.event == AuthChangeEvent.passwordRecovery)
+          .map<void>((_) {});
+
+  // ---------------------------------------------------------------
+  // INICIO Y CIERRE DE SESIÓN
+  // ---------------------------------------------------------------
 
   /// Inicia sesión y devuelve el perfil (con su rol).
   static Future<PerfilUsuario> iniciarSesion({
@@ -88,6 +112,11 @@ class ServicioAutenticacion {
 
       final perfil = PerfilUsuario.desdeMapa(datosDelPerfil);
 
+      if (!perfil.activo) {
+        await cerrarSesion();
+        throw const ErrorAutenticacion(_mensajeCuentaDesactivada);
+      }
+
       if (!_rolesValidos.contains(perfil.rol)) {
         throw const ErrorAutenticacion(
           'Tu cuenta tiene un rol no reconocido. Contacta al administrador.',
@@ -115,22 +144,9 @@ class ServicioAutenticacion {
     }
   }
 
-    // ---------------------------------------------------------------
+  // ---------------------------------------------------------------
   // REGISTRO Y RECUPERACIÓN DE CONTRASEÑA
   // ---------------------------------------------------------------
-
-  /// Avisa cuando se inicia sesión (por ejemplo, al abrir el enlace
-  /// de confirmación del correo).
-  static Stream<void> get cuandoSeIniciaSesion =>
-      ServicioSupabase.cliente.auth.onAuthStateChange
-          .where((estado) => estado.event == AuthChangeEvent.signedIn)
-          .map<void>((_) {});
-
-  /// Avisa cuando se abre el enlace de recuperación de contraseña.
-  static Stream<void> get cuandoSeAbreEnlaceDeRecuperacion =>
-      ServicioSupabase.cliente.auth.onAuthStateChange
-          .where((estado) => estado.event == AuthChangeEvent.passwordRecovery)
-          .map<void>((_) {});
 
   /// Crea una cuenta de estudiante. Supabase envía un correo de confirmación.
   /// El rol nunca se envía: el perfil nace siempre como "solicitante".
@@ -217,38 +233,14 @@ class ServicioAutenticacion {
     }
   }
 
-  static const String _mensajeLimiteDeCorreos =
-      'Se enviaron demasiados correos. Espera unos minutos e inténtalo '
-      'de nuevo.';
+  // ---------------------------------------------------------------
+  // Apoyo interno: mensajes de error en español
+  // ---------------------------------------------------------------
 
   static bool _esLimiteDeCorreos(AuthException error) {
     return error.code == 'over_email_send_rate_limit' ||
         error.code == 'over_request_rate_limit' ||
         error.message.toLowerCase().contains('rate limit');
-  }
-
-  static String _traducirErrorDeRegistro(AuthException error) {
-    final mensajeEnMinuscula = error.message.toLowerCase();
-
-    if (_esLimiteDeCorreos(error)) {
-      return _mensajeLimiteDeCorreos;
-    }
-    if (error.code == 'weak_password') {
-      return 'La contraseña es demasiado débil. Usa letras, números y '
-          'más caracteres.';
-    }
-    if (error.code == 'user_already_exists') {
-      return 'Ese correo ya está registrado. Inicia sesión o recupera tu '
-          'contraseña.';
-    }
-    if (mensajeEnMinuscula.contains('database error') ||
-        mensajeEnMinuscula.contains('institucional')) {
-      return 'Solo se permite el registro con correo institucional '
-          '(@${DominiosPermitidos.ejemplo}).';
-    }
-
-    return 'No se pudo crear la cuenta. Revisa tus datos e inténtalo de '
-        'nuevo.';
   }
 
   static String _traducirErrorDeAutenticacion(AuthException error) {
@@ -261,15 +253,65 @@ class ServicioAutenticacion {
 
     if (error.code == 'email_not_confirmed' ||
         mensajeEnMinuscula.contains('email not confirmed')) {
-      return 'Tu cuenta aún no está confirmada. Contacta al administrador.';
+      return 'Tu cuenta aún no está confirmada. Revisa el correo de '
+          'confirmación.';
     }
 
-    if (error.code == 'over_request_rate_limit' ||
-        mensajeEnMinuscula.contains('rate limit')) {
+    if (error.code == 'user_banned' ||
+        mensajeEnMinuscula.contains('banned')) {
+      return _mensajeCuentaDesactivada;
+    }
+
+    if (_esLimiteDeCorreos(error)) {
       return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
     }
 
     return 'No se pudo iniciar sesión. Revisa tu conexión a internet e '
         'inténtalo de nuevo.';
+  }
+
+  static String _traducirErrorDeRegistro(AuthException error) {
+    final mensajeEnMinuscula = error.message.toLowerCase();
+    final codigo = error.code ?? '';
+
+    if (_esLimiteDeCorreos(error)) {
+      return _mensajeLimiteDeCorreos;
+    }
+    if (codigo == 'signup_disabled' || codigo == 'email_provider_disabled') {
+      return 'El registro de cuentas está desactivado por ahora. '
+          'Avisa al administrador.';
+    }
+    if (codigo == 'email_address_not_authorized') {
+      return 'El servidor de correo todavía no está configurado para enviar '
+          'mensajes a esa dirección. Avisa al administrador.';
+    }
+    if (codigo == 'email_address_invalid') {
+      return 'Ese correo no es válido. Revísalo e inténtalo de nuevo.';
+    }
+    if (codigo == 'weak_password') {
+      return 'La contraseña es demasiado débil. Usa letras, números y '
+          'más caracteres.';
+    }
+    if (codigo == 'user_already_exists' || codigo == 'email_exists') {
+      return 'Ese correo ya está registrado. Inicia sesión o recupera tu '
+          'contraseña.';
+    }
+    if (mensajeEnMinuscula.contains('sending confirmation email') ||
+        mensajeEnMinuscula.contains('error sending')) {
+      return 'No se pudo enviar el correo de confirmación. Inténtalo más '
+          'tarde.';
+    }
+    if (mensajeEnMinuscula.contains('database error') ||
+        mensajeEnMinuscula.contains('institucional')) {
+      return 'Solo se permite el registro con correo institucional '
+          '(@${DominiosPermitidos.ejemplo}).';
+    }
+
+    final codigoParaMostrar = codigo.isNotEmpty
+        ? codigo
+        : (error.statusCode ?? 'desconocido');
+
+    return 'No se pudo crear la cuenta. Inténtalo de nuevo. '
+        '(Código: $codigoParaMostrar)';
   }
 }

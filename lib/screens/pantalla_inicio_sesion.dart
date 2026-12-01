@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:techhelp/screens/pantalla_recuperar_contrasena.dart';
+import 'package:techhelp/screens/pantalla_registro.dart';
 import 'package:techhelp/services/servicio_autenticacion.dart';
 import 'package:techhelp/utils/movimiento.dart';
 import 'package:techhelp/utils/navegacion.dart';
@@ -7,8 +9,6 @@ import 'package:techhelp/utils/validaciones.dart';
 import 'package:techhelp/widgets/boton_principal.dart';
 import 'package:techhelp/widgets/boton_tema.dart';
 import 'package:techhelp/widgets/entrada_escalonada.dart';
-import 'package:techhelp/screens/pantalla_recuperar_contrasena.dart';
-import 'package:techhelp/screens/pantalla_registro.dart';
 
 class PantallaInicioSesion extends StatefulWidget {
   const PantallaInicioSesion({super.key});
@@ -63,6 +63,10 @@ class _EstadoPantallaInicioSesion extends State<PantallaInicioSesion> {
         _estaIniciandoSesion = false;
       });
     }
+  }
+
+  void _abrirPantalla(Widget pantalla) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => pantalla));
   }
 
   @override
@@ -198,22 +202,16 @@ class _EstadoPantallaInicioSesion extends State<PantallaInicioSesion> {
                 TextButton(
                   onPressed: _estaIniciandoSesion
                       ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const PantallaRecuperarContrasena(),
+                      : () => _abrirPantalla(
+                            const PantallaRecuperarContrasena(),
                           ),
-                        ),
                   child: const Text('¿Olvidaste tu contraseña?'),
                 ),
                 const SizedBox(height: 4),
                 OutlinedButton(
                   onPressed: _estaIniciandoSesion
                       ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const PantallaRegistro(),
-                          ),
-                        ),
+                      : () => _abrirPantalla(const PantallaRegistro()),
                   child: const Text('Crear cuenta de estudiante'),
                 ),
                 const SizedBox(height: 32),
