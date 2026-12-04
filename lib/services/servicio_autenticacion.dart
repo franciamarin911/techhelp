@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/services/servicio_supabase.dart';
 import 'package:techhelp/utils/constantes_app.dart';
+import 'package:techhelp/services/catalogo_categorias.dart';
 
 /// Error con un mensaje listo para mostrarle a la persona (en español).
 class ErrorAutenticacion implements Exception {
@@ -38,16 +39,20 @@ class ServicioAutenticacion {
 
   /// Avisa cuando se inicia sesión (por ejemplo, al abrir el enlace
   /// de confirmación del correo).
-  static Stream<void> get cuandoSeIniciaSesion =>
-      ServicioSupabase.cliente.auth.onAuthStateChange
-          .where((estado) => estado.event == AuthChangeEvent.signedIn)
-          .map<void>((_) {});
+  static Stream<void> get cuandoSeIniciaSesion => ServicioSupabase
+      .cliente
+      .auth
+      .onAuthStateChange
+      .where((estado) => estado.event == AuthChangeEvent.signedIn)
+      .map<void>((_) {});
 
   /// Avisa cuando se abre el enlace de recuperación de contraseña.
-  static Stream<void> get cuandoSeAbreEnlaceDeRecuperacion =>
-      ServicioSupabase.cliente.auth.onAuthStateChange
-          .where((estado) => estado.event == AuthChangeEvent.passwordRecovery)
-          .map<void>((_) {});
+  static Stream<void> get cuandoSeAbreEnlaceDeRecuperacion => ServicioSupabase
+      .cliente
+      .auth
+      .onAuthStateChange
+      .where((estado) => estado.event == AuthChangeEvent.passwordRecovery)
+      .map<void>((_) {});
 
   // ---------------------------------------------------------------
   // INICIO Y CIERRE DE SESIÓN
@@ -123,6 +128,7 @@ class ServicioAutenticacion {
         );
       }
 
+      await CatalogoCategorias.cargar();
       return perfil;
     } on ErrorAutenticacion {
       rethrow;
@@ -257,8 +263,7 @@ class ServicioAutenticacion {
           'confirmación.';
     }
 
-    if (error.code == 'user_banned' ||
-        mensajeEnMinuscula.contains('banned')) {
+    if (error.code == 'user_banned' || mensajeEnMinuscula.contains('banned')) {
       return _mensajeCuentaDesactivada;
     }
 

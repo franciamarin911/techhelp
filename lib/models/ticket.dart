@@ -16,6 +16,12 @@ class Ticket {
   final DateTime creadoEn;
   final DateTime actualizadoEn;
 
+  /// Momento en que el técnico aceptó la solicitud (null si no aplica).
+  final DateTime? aceptadoEn;
+
+  /// Si no es null, la solicitud está eliminada (borrado lógico).
+  final DateTime? eliminadoEn;
+
   const Ticket({
     required this.id,
     required this.titulo,
@@ -28,6 +34,8 @@ class Ticket {
     required this.asignadoA,
     required this.creadoEn,
     required this.actualizadoEn,
+    this.aceptadoEn,
+    this.eliminadoEn,
   });
 
   /// Crea un ticket a partir de la fila que devuelve Supabase.
@@ -45,6 +53,30 @@ class Ticket {
       // Supabase guarda en hora universal (UTC); aquí se pasa a la hora local.
       creadoEn: DateTime.parse(mapa['creado_en'] as String).toLocal(),
       actualizadoEn: DateTime.parse(mapa['actualizado_en'] as String).toLocal(),
+      aceptadoEn: _leerFecha(mapa['aceptado_en']),
+      eliminadoEn: _leerFecha(mapa['eliminado_en']),
     );
+  }
+
+  static DateTime? _leerFecha(Object? valor) {
+    if (valor == null) return null;
+    return DateTime.parse(valor as String).toLocal();
+  }
+
+  bool get estaEliminado => eliminadoEn != null;
+
+  /// Cuánto tiempo le queda al técnico para liberar la solicitud.
+  /// Devuelve null si no aplica o si el plazo ya terminó.
+  Duration? tiempoRestanteParaLiberar({
+    required Duration plazo,
+    DateTime? ahora,
+  }) {
+    final momentoDeAceptacion = aceptadoEn;
+    if (momentoDeAceptacion == null) return null;
+
+    final restante =
+        momentoDeAceptacion.add(plazo).difference(ahora ?? DateTime.now());
+
+    return restante.isNegative || restante == Duration.zero ? null : restante;
   }
 }

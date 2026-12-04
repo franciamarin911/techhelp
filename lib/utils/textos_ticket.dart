@@ -1,3 +1,4 @@
+import 'package:techhelp/services/catalogo_categorias.dart';
 import 'package:techhelp/utils/constantes_app.dart';
 
 /// Convierte los valores guardados en la base de datos
@@ -23,8 +24,7 @@ class TextosTicket {
 
   static String prioridad(String clave) => prioridadesVisibles[clave] ?? clave;
 
-  static String categoria(String clave) =>
-      CategoriasTicket.nombresVisibles[clave] ?? clave;
+  static String categoria(String clave) => CatalogoCategorias.nombreDe(clave);
 
   /// Siguiente estado permitido según el flujo de atención.
   /// Devuelve null si ya no hay un paso siguiente (por ejemplo "resuelto").

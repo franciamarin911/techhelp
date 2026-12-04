@@ -1,4 +1,6 @@
+import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/services/servicio_supabase.dart';
+import 'package:techhelp/utils/constantes_app.dart';
 
 /// Consultas sencillas sobre la tabla "perfiles".
 class ServicioPerfiles {
@@ -26,6 +28,23 @@ class ServicioPerfiles {
       };
     } catch (_) {
       return {};
+    }
+  }
+
+  /// Técnicos con la cuenta activa (para que el administrador reasigne).
+  /// Si falla, devuelve null.
+  static Future<List<PerfilUsuario>?> listarTecnicosActivos() async {
+    try {
+      final filas = await ServicioSupabase.cliente
+          .from('perfiles')
+          .select()
+          .eq('rol', Roles.tecnico)
+          .eq('activo', true)
+          .order('nombre_completo', ascending: true);
+
+      return filas.map((fila) => PerfilUsuario.desdeMapa(fila)).toList();
+    } catch (_) {
+      return null;
     }
   }
 }

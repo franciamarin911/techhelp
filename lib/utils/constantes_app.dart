@@ -54,3 +54,12 @@ class EnlacesApp {
   static const String confirmacionDeRegistro = 'techhelp://callback/confirmar';
   static const String recuperacionDeContrasena = 'techhelp://callback/recuperar';
 }
+
+/// Reglas de negocio que la app muestra. Deben coincidir con la base de datos.
+class ReglasDeNegocio {
+  ReglasDeNegocio._();
+
+  /// Tiempo que tiene un técnico para liberar una solicitud que aceptó.
+  /// Debe coincidir con la función plazo_liberacion() de Supabase.
+  static const Duration plazoParaLiberar = Duration(minutes: 30);
+}
