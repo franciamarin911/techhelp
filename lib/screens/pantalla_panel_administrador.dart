@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/models/ticket.dart';
 import 'package:techhelp/screens/pantalla_detalle_ticket.dart';
+import 'package:techhelp/screens/pantalla_usuarios.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
 import 'package:techhelp/utils/constantes_app.dart';
 import 'package:techhelp/utils/navegacion.dart';
@@ -86,7 +87,8 @@ class _EstadoPantallaPanelAdministrador
     return todosLosTickets.where((ticket) {
       final coincideElEstado =
           _estadoFiltrado == _valorTodos || ticket.estado == _estadoFiltrado;
-      final coincideLaCategoria = _categoriaFiltrada == _valorTodos ||
+      final coincideLaCategoria =
+          _categoriaFiltrada == _valorTodos ||
           ticket.categoria == _categoriaFiltrada;
       return coincideElEstado && coincideLaCategoria;
     }).toList();
@@ -113,6 +115,16 @@ class _EstadoPantallaPanelAdministrador
         title: const Text('Panel'),
         actions: [
           const BotonTema(),
+          IconButton(
+            tooltip: 'Usuarios',
+            icon: const Icon(Icons.group_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    PantallaUsuarios(perfilDelAdministrador: widget.perfil),
+              ),
+            ),
+          ),
           IconButton(
             tooltip: 'Actualizar',
             icon: const Icon(Icons.refresh),
@@ -354,7 +366,11 @@ class _EstadoPantallaPanelAdministrador
     }
 
     return [
-      for (var posicion = 0; posicion < ticketsFiltrados.length; posicion++) ...[
+      for (
+        var posicion = 0;
+        posicion < ticketsFiltrados.length;
+        posicion++
+      ) ...[
         EntradaEscalonada(
           posicion: posicion,
           child: TarjetaTicket(
