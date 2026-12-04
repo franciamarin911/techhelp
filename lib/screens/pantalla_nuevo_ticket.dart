@@ -12,6 +12,7 @@ import 'package:techhelp/utils/validaciones.dart';
 import 'package:techhelp/widgets/boton_principal.dart';
 import 'package:techhelp/widgets/controles_seleccion.dart';
 import 'package:techhelp/widgets/selector_de_fotos.dart';
+import 'package:techhelp/services/catalogo_categorias.dart';
 
 class PantallaNuevoTicket extends StatefulWidget {
   const PantallaNuevoTicket({super.key});
@@ -68,9 +69,8 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
       setState(() => _fotos.add(imagen));
     } on ErrorFotos catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.mensaje)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.mensaje)));
     }
   }
 
@@ -210,14 +210,14 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
                 ),
                 const SizedBox(height: 8),
                 ChipsDeOpciones<String>(
-                  opciones: CategoriasTicket.nombresVisibles,
+                  opciones: CatalogoCategorias.activas,
                   valorElegido: _categoriaElegida,
                   alElegir: estaOcupado
                       ? null
                       : (valor) => setState(() {
-                            _categoriaElegida = valor;
-                            _errorDeCategoria = null;
-                          }),
+                          _categoriaElegida = valor;
+                          _errorDeCategoria = null;
+                        }),
                 ),
                 AnimatedSize(
                   duration: Movimiento.duracion(context, Movimiento.normal),
@@ -310,8 +310,9 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
-                  onPressed:
-                      estaOcupado ? null : () => Navigator.of(context).pop(),
+                  onPressed: estaOcupado
+                      ? null
+                      : () => Navigator.of(context).pop(),
                   child: const Text('Cancelar'),
                 ),
               ],

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/models/ticket.dart';
+import 'package:techhelp/screens/pantalla_categorias.dart';
 import 'package:techhelp/screens/pantalla_detalle_ticket.dart';
 import 'package:techhelp/screens/pantalla_usuarios.dart';
+import 'package:techhelp/services/catalogo_categorias.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
 import 'package:techhelp/utils/constantes_app.dart';
 import 'package:techhelp/utils/navegacion.dart';
@@ -35,6 +37,7 @@ class _EstadoPantallaPanelAdministrador
 
   String _estadoFiltrado = _valorTodos;
   String _categoriaFiltrada = _valorTodos;
+  bool _mostrarEliminadas = false;
 
   @override
   void initState() {
@@ -58,18 +61,19 @@ class _EstadoPantallaPanelAdministrador
     }
   }
 
-  Future<void> _abrirDetalle(Ticket ticket) async {
+  Future<void> _abrirPantalla(Widget pantalla) async {
     await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PantallaDetalleTicket(
-          idDelTicket: ticket.id,
-          perfil: widget.perfil,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => pantalla),
     );
 
     if (!mounted) return;
     _recargarLaLista();
+  }
+
+  Future<void> _abrirDetalle(Ticket ticket) {
+    return _abrirPantalla(
+      PantallaDetalleTicket(idDelTicket: ticket.id, perfil: widget.perfil),
+    );
   }
 
   void _quitarFiltros() {
@@ -82,25 +86,24 @@ class _EstadoPantallaPanelAdministrador
   bool get _hayFiltrosActivos =>
       _estadoFiltrado != _valorTodos || _categoriaFiltrada != _valorTodos;
 
-  /// Aplica los filtros elegidos sobre la lista completa.
-  List<Ticket> _aplicarFiltros(List<Ticket> todosLosTickets) {
-    return todosLosTickets.where((ticket) {
+  /// Aplica los filtros elegidos sobre las solicitudes a mostrar.
+  List<Ticket> _aplicarFiltros(List<Ticket> tickets) {
+    return tickets.where((ticket) {
       final coincideElEstado =
           _estadoFiltrado == _valorTodos || ticket.estado == _estadoFiltrado;
-      final coincideLaCategoria =
-          _categoriaFiltrada == _valorTodos ||
+      final coincideLaCategoria = _categoriaFiltrada == _valorTodos ||
           ticket.categoria == _categoriaFiltrada;
       return coincideElEstado && coincideLaCategoria;
     }).toList();
   }
 
   /// Cuenta cuántos tickets hay en cada estado.
-  Map<String, int> _contarPorEstado(List<Ticket> todosLosTickets) {
+  Map<String, int> _contarPorEstado(List<Ticket> tickets) {
     final conteoPorEstado = <String, int>{
       for (final estado in TextosTicket.estadosVisibles.keys) estado: 0,
     };
 
-    for (final ticket in todosLosTickets) {
+    for (final ticket in tickets) {
       conteoPorEstado[ticket.estado] =
           (conteoPorEstado[ticket.estado] ?? 0) + 1;
     }
@@ -118,12 +121,14 @@ class _EstadoPantallaPanelAdministrador
           IconButton(
             tooltip: 'Usuarios',
             icon: const Icon(Icons.group_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    PantallaUsuarios(perfilDelAdministrador: widget.perfil),
-              ),
+            onPressed: () => _abrirPantalla(
+              PantallaUsuarios(perfilDelAdministrador: widget.perfil),
             ),
+          ),
+          IconButton(
+            tooltip: 'Categorías',
+            icon: const Icon(Icons.category_outlined),
+            onPressed: () => _abrirPantalla(const PantallaCategorias()),
           ),
           IconButton(
             tooltip: 'Actualizar',
@@ -167,13 +172,22 @@ class _EstadoPantallaPanelAdministrador
 
   Widget _construirPanel(List<Ticket> todosLosTickets) {
     final colores = context.coloresTechhelp;
-    final conteoPorEstado = _contarPorEstado(todosLosTickets);
-    final ticketsFiltrados = _aplicarFiltros(todosLosTickets);
 
+    // Los conteos solo consideran solicitudes que no están eliminadas.
+    final ticketsVigentes =
+        todosLosTickets.where((ticket) => !ticket.estaEliminado).toList();
+    final cantidadDeEliminadas = todosLosTickets.length - ticketsVigentes.length;
+
+    final conteoPorEstado = _contarPorEstado(ticketsVigentes);
     final pendientes = conteoPorEstado[EstadosTicket.pendiente] ?? 0;
     final asignados = conteoPorEstado[EstadosTicket.asignado] ?? 0;
     final enProceso = conteoPorEstado[EstadosTicket.enProceso] ?? 0;
     final resueltos = conteoPorEstado[EstadosTicket.resuelto] ?? 0;
+    final canceladas = conteoPorEstado[EstadosTicket.cancelado] ?? 0;
+
+    final ticketsParaLaLista =
+        _mostrarEliminadas ? todosLosTickets : ticketsVigentes;
+    final ticketsFiltrados = _aplicarFiltros(ticketsParaLaLista);
 
     return RefreshIndicator(
       onRefresh: _actualizarDeslizando,
@@ -190,7 +204,7 @@ class _EstadoPantallaPanelAdministrador
             posicion: 0,
             child: TarjetaConteo(
               titulo: 'Total de solicitudes',
-              cantidad: todosLosTickets.length,
+              cantidad: ticketsVigentes.length,
               colorDelNumero: Theme.of(context).colorScheme.primary,
             ),
           ),
@@ -264,7 +278,12 @@ class _EstadoPantallaPanelAdministrador
               ],
             ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 8),
+          Text(
+            'Canceladas: $canceladas · Eliminadas: $cantidadDeEliminadas',
+            style: TextStyle(fontSize: 13, color: colores.textoSecundario),
+          ),
+          const SizedBox(height: 24),
           const Text(
             'Todas las solicitudes',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
@@ -285,20 +304,25 @@ class _EstadoPantallaPanelAdministrador
                 child: _construirFiltro(
                   etiqueta: 'Categoría',
                   valorElegido: _categoriaFiltrada,
-                  opciones: CategoriasTicket.nombresVisibles,
+                  opciones: CatalogoCategorias.nombres,
                   alElegir: (valor) =>
                       setState(() => _categoriaFiltrada = valor),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Mostrar eliminadas'),
+            value: _mostrarEliminadas,
+            onChanged: (valor) => setState(() => _mostrarEliminadas = valor),
+          ),
           Text(
-            'Mostrando ${ticketsFiltrados.length} de ${todosLosTickets.length}',
+            'Mostrando ${ticketsFiltrados.length} de ${ticketsParaLaLista.length}',
             style: TextStyle(fontSize: 13, color: colores.textoSecundario),
           ),
           const SizedBox(height: 12),
-          ..._construirLista(todosLosTickets, ticketsFiltrados),
+          ..._construirLista(ticketsParaLaLista, ticketsFiltrados),
         ],
       ),
     );
@@ -311,10 +335,16 @@ class _EstadoPantallaPanelAdministrador
     required Map<String, String> opciones,
     required ValueChanged<String> alElegir,
   }) {
+    // Si la categoría elegida dejó de existir, se muestra como "Todos".
+    final valorSeguro = (valorElegido == _valorTodos ||
+            opciones.containsKey(valorElegido))
+        ? valorElegido
+        : _valorTodos;
+
     return DropdownButtonFormField<String>(
       // La llave fuerza a reconstruir el menú cuando se quitan los filtros.
-      key: ValueKey('$etiqueta-$valorElegido'),
-      initialValue: valorElegido,
+      key: ValueKey('$etiqueta-$valorSeguro'),
+      initialValue: valorSeguro,
       isExpanded: true,
       decoration: InputDecoration(labelText: etiqueta),
       items: [
@@ -337,11 +367,11 @@ class _EstadoPantallaPanelAdministrador
   }
 
   List<Widget> _construirLista(
-    List<Ticket> todosLosTickets,
+    List<Ticket> ticketsParaLaLista,
     List<Ticket> ticketsFiltrados,
   ) {
-    // No hay ninguna solicitud en todo el sistema.
-    if (todosLosTickets.isEmpty) {
+    // No hay ninguna solicitud para mostrar.
+    if (ticketsParaLaLista.isEmpty) {
       return const [
         EstadoVacio(
           icono: Icons.inbox_outlined,
@@ -366,20 +396,41 @@ class _EstadoPantallaPanelAdministrador
     }
 
     return [
-      for (
-        var posicion = 0;
-        posicion < ticketsFiltrados.length;
-        posicion++
-      ) ...[
+      for (var posicion = 0; posicion < ticketsFiltrados.length; posicion++) ...[
         EntradaEscalonada(
           posicion: posicion,
-          child: TarjetaTicket(
-            ticket: ticketsFiltrados[posicion],
-            alTocar: () => _abrirDetalle(ticketsFiltrados[posicion]),
-          ),
+          child: _construirTarjeta(ticketsFiltrados[posicion]),
         ),
         const SizedBox(height: 12),
       ],
     ];
+  }
+
+  Widget _construirTarjeta(Ticket ticket) {
+    final tarjeta = TarjetaTicket(
+      ticket: ticket,
+      alTocar: () => _abrirDetalle(ticket),
+    );
+
+    if (!ticket.estaEliminado) return tarjeta;
+
+    // Las eliminadas se ven atenuadas y con una nota.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 4),
+          child: Text(
+            'Eliminada',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: context.coloresTechhelp.textoSecundario,
+            ),
+          ),
+        ),
+        Opacity(opacity: 0.55, child: tarjeta),
+      ],
+    );
   }
 }
