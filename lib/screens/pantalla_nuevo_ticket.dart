@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:techhelp/models/foto_ticket.dart';
+import 'package:techhelp/services/servicio_fotos.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
 import 'package:techhelp/utils/constantes_app.dart';
 import 'package:techhelp/utils/limitador_de_caracteres.dart';
@@ -9,6 +11,7 @@ import 'package:techhelp/utils/textos_ticket.dart';
 import 'package:techhelp/utils/validaciones.dart';
 import 'package:techhelp/widgets/boton_principal.dart';
 import 'package:techhelp/widgets/controles_seleccion.dart';
+import 'package:techhelp/widgets/selector_de_fotos.dart';
 
 class PantallaNuevoTicket extends StatefulWidget {
   const PantallaNuevoTicket({super.key});
@@ -23,6 +26,8 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
   final _controladorDeLaDescripcion = TextEditingController();
   final _controladorDeLaUbicacion = TextEditingController();
 
+  final List<ImagenElegida> _fotos = [];
+
   String? _categoriaElegida;
   String _prioridadElegida = PrioridadesTicket.media;
   String? _errorDeCategoria;
@@ -30,6 +35,7 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
   bool _estaGuardando = false;
   bool _envioExitoso = false;
   String? _mensajeDeError;
+  String? _mensajeDeProgreso;
 
   @override
   void initState() {
@@ -51,6 +57,27 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
     super.dispose();
   }
 
+  Future<void> _elegirFoto() async {
+    final origen = await pedirOrigenDeFoto(context);
+    if (origen == null || !mounted) return;
+
+    try {
+      final imagen = await ServicioFotos.elegirImagen(origen);
+      if (imagen == null || !mounted) return;
+
+      setState(() => _fotos.add(imagen));
+    } on ErrorFotos catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.mensaje)),
+      );
+    }
+  }
+
+  void _quitarFoto(int posicion) {
+    setState(() => _fotos.removeAt(posicion));
+  }
+
   Future<void> _enviarSolicitud() async {
     FocusScope.of(context).unfocus();
 
@@ -66,10 +93,11 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
     setState(() {
       _estaGuardando = true;
       _mensajeDeError = null;
+      _mensajeDeProgreso = null;
     });
 
     try {
-      await ServicioTickets.crearTicket(
+      final idDeLaSolicitud = await ServicioTickets.crearTicket(
         titulo: _controladorDelTitulo.text,
         descripcion: _controladorDeLaDescripcion.text,
         categoria: _categoriaElegida!,
@@ -77,12 +105,33 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
         ubicacion: _controladorDeLaUbicacion.text,
       );
 
+      // La solicitud ya existe. Ahora se suben las fotos, una por una.
+      // Si alguna falla, la solicitud igual queda creada.
+      var fotosQueFallaron = 0;
+      for (var posicion = 0; posicion < _fotos.length; posicion++) {
+        if (!mounted) return;
+        setState(() {
+          _mensajeDeProgreso =
+              'Subiendo foto ${posicion + 1} de ${_fotos.length}...';
+        });
+
+        try {
+          await ServicioFotos.subirFoto(
+            idDelTicket: idDeLaSolicitud,
+            imagen: _fotos[posicion],
+          );
+        } on ErrorFotos {
+          fotosQueFallaron++;
+        }
+      }
+
       if (!mounted) return;
 
       HapticFeedback.mediumImpact();
       setState(() {
         _estaGuardando = false;
         _envioExitoso = true;
+        _mensajeDeProgreso = null;
       });
 
       // Deja ver la palomita un instante antes de volver a la lista.
@@ -90,13 +139,14 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
 
       if (!mounted) return;
 
-      // "true" le avisa a la pantalla anterior que se creó una solicitud.
-      Navigator.of(context).pop(true);
+      // Devuelve cuántas fotos no se pudieron subir (0 = todo bien).
+      Navigator.of(context).pop(fotosQueFallaron);
     } on ErrorTickets catch (error) {
       if (!mounted) return;
       setState(() {
         _mensajeDeError = error.mensaje;
         _estaGuardando = false;
+        _mensajeDeProgreso = null;
       });
     }
   }
@@ -217,17 +267,36 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
                   ),
                   validator: Validaciones.validarUbicacion,
                 ),
+                const SizedBox(height: 8),
+                Text(
+                  'Fotos (opcional, máximo ${ServicioFotos.maximoDeFotos})',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colores.textoSecundario,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SelectorDeFotos(
+                  fotos: _fotos,
+                  maximo: ServicioFotos.maximoDeFotos,
+                  habilitado: !estaOcupado,
+                  alAgregar: _elegirFoto,
+                  alQuitar: _quitarFoto,
+                ),
                 AnimatedSize(
                   duration: Movimiento.duracion(context, Movimiento.normal),
                   alignment: Alignment.topLeft,
-                  child: _mensajeDeError == null
-                      ? const SizedBox(width: double.infinity, height: 8)
+                  child: _mensajeDeError == null && _mensajeDeProgreso == null
+                      ? const SizedBox(width: double.infinity, height: 16)
                       : Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           child: Text(
-                            _mensajeDeError!,
+                            _mensajeDeError ?? _mensajeDeProgreso!,
                             style: TextStyle(
-                              color: esquema.error,
+                              color: _mensajeDeError != null
+                                  ? esquema.error
+                                  : colores.textoSecundario,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
