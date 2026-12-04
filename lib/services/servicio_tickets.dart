@@ -30,7 +30,7 @@ class ServicioTickets {
   ///
   /// Solo se envían los campos que la persona puede escribir.
   /// El estado ("pendiente") y las fechas los pone la base de datos.
-  static Future<void> crearTicket({
+    static Future<String> crearTicket({
     required String titulo,
     required String descripcion,
     required String categoria,
@@ -40,14 +40,20 @@ class ServicioTickets {
     final idDelUsuario = _obtenerIdDelUsuarioActual();
 
     try {
-      await ServicioSupabase.cliente.from('tickets').insert({
-        'titulo': titulo.trim(),
-        'descripcion': descripcion.trim(),
-        'categoria': categoria,
-        'prioridad': prioridad,
-        'ubicacion': ubicacion.trim(),
-        'creado_por': idDelUsuario,
-      });
+      final filaCreada = await ServicioSupabase.cliente
+          .from('tickets')
+          .insert({
+            'titulo': titulo.trim(),
+            'descripcion': descripcion.trim(),
+            'categoria': categoria,
+            'prioridad': prioridad,
+            'ubicacion': ubicacion.trim(),
+            'creado_por': idDelUsuario,
+          })
+          .select('id')
+          .single();
+
+      return filaCreada['id'] as String;
     } on PostgrestException catch (error) {
       throw ErrorTickets(_traducirErrorDeLaBaseDeDatos(error));
     } catch (_) {
