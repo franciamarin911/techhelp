@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/models/foto_ticket.dart';
 import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/models/ticket.dart';
+import 'package:techhelp/screens/pantalla_editar_ticket.dart';
 import 'package:techhelp/services/servicio_fotos.dart';
 import 'package:techhelp/services/servicio_perfiles.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
@@ -20,8 +23,8 @@ import 'package:techhelp/widgets/galeria_de_fotos.dart';
 import 'package:techhelp/widgets/linea_de_tiempo_ticket.dart';
 import 'package:techhelp/widgets/selector_de_fotos.dart';
 
-/// Detalle de una solicitud. Lo ven los tres roles, pero solo el técnico
-/// responsable (o el que puede tomarla) ve los botones de acción.
+/// Detalle de una solicitud. Lo ven los tres roles; los botones de acción
+/// dependen del rol y del estado. La base de datos hace cumplir las reglas.
 class PantallaDetalleTicket extends StatefulWidget {
   final String idDelTicket;
   final PerfilUsuario perfil;
@@ -49,10 +52,54 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   String? _mensajeDeErrorDeCarga;
   String? _mensajeDeErrorDeAccion;
 
+  Timer? _temporizador;
+  Duration? _tiempoRestante;
+
+  bool get _esAdministrador => widget.perfil.rol == Roles.administrador;
+  bool get _esTecnico => widget.perfil.rol == Roles.tecnico;
+  bool get _esSolicitante => widget.perfil.rol == Roles.solicitante;
+
   @override
   void initState() {
     super.initState();
     _cargarDatos();
+  }
+
+  @override
+  void dispose() {
+    _temporizador?.cancel();
+    super.dispose();
+  }
+
+  /// Calcula el tiempo que le queda al técnico para liberar la solicitud
+  /// y enciende o apaga el reloj según haga falta.
+  void _revisarTemporizador() {
+    final ticket = _ticket;
+
+    final aplica = ticket != null &&
+        _esTecnico &&
+        ticket.asignadoA == widget.perfil.id &&
+        (ticket.estado == EstadosTicket.asignado ||
+            ticket.estado == EstadosTicket.enProceso);
+
+    final restante = aplica
+        ? ticket.tiempoRestanteParaLiberar(
+            plazo: ReglasDeNegocio.plazoParaLiberar,
+          )
+        : null;
+
+    _tiempoRestante = restante;
+
+    if (restante == null) {
+      _temporizador?.cancel();
+      _temporizador = null;
+      return;
+    }
+
+    _temporizador ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(_revisarTemporizador);
+    });
   }
 
   Future<void> _cargarDatos() async {
@@ -91,6 +138,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
         _fotos = fotos;
         _fallaronLasFotos = fallaronLasFotos;
         _estaCargando = false;
+        _revisarTemporizador();
       });
     } on ErrorTickets catch (error) {
       if (!mounted) return;
@@ -108,11 +156,94 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   }
 
   // ---------------------------------------------------------------
-  // Acciones del técnico
+  // Utilidades de diálogos
   // ---------------------------------------------------------------
 
-  /// Ejecuta una acción del técnico y actualiza la pantalla con el resultado.
-  Future<void> _ejecutarAccion(Future<Ticket> Function() accion) async {
+  Future<bool> _confirmar({
+    required String titulo,
+    required String mensaje,
+    required String textoDelBoton,
+  }) async {
+    final respuesta = await showDialog<bool>(
+      context: context,
+      builder: (contextoDelDialogo) => AlertDialog(
+        title: Text(titulo),
+        content: Text(mensaje),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(contextoDelDialogo).pop(false),
+            child: const Text('Volver'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(contextoDelDialogo).pop(true),
+            child: Text(
+              textoDelBoton,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return respuesta == true;
+  }
+
+  Future<String?> _elegirOpcion({
+    required String titulo,
+    required Map<String, String> opciones,
+  }) {
+    return showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (contextoDeLaHoja) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(contextoDeLaHoja).height * 0.7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(
+                  titulo,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final opcion in opciones.entries)
+                      ListTile(
+                        title: Text(opcion.value),
+                        onTap: () =>
+                            Navigator.of(contextoDeLaHoja).pop(opcion.key),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // Acciones
+  // ---------------------------------------------------------------
+
+  /// Ejecuta una acción y actualiza la pantalla con el resultado.
+  Future<void> _ejecutarAccion(
+    Future<Ticket> Function() accion, {
+    String? mensajeDeExito,
+  }) async {
     setState(() {
       _estaActualizando = true;
       _mensajeDeErrorDeAccion = null;
@@ -121,20 +252,26 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
     try {
       final ticketActualizado = await accion();
 
+      final nombresPorId = await ServicioPerfiles.obtenerNombresPorId([
+        if (ticketActualizado.asignadoA != null) ticketActualizado.asignadoA!,
+      ]);
+
       if (!mounted) return;
 
       HapticFeedback.mediumImpact();
       setState(() {
         _ticket = ticketActualizado;
-        if (ticketActualizado.asignadoA == widget.perfil.id) {
-          _nombreDelTecnico = widget.perfil.nombreCompleto;
-        }
+        _nombreDelTecnico = ticketActualizado.asignadoA == null
+            ? null
+            : nombresPorId[ticketActualizado.asignadoA];
         _estaActualizando = false;
+        _revisarTemporizador();
       });
 
       _mostrarMensaje(
-        'Listo: la solicitud ahora está '
-        '"${TextosTicket.estado(ticketActualizado.estado)}".',
+        mensajeDeExito ??
+            'Listo: la solicitud ahora está '
+                '"${TextosTicket.estado(ticketActualizado.estado)}".',
       );
     } on ErrorTickets catch (error) {
       if (!mounted) return;
@@ -152,7 +289,12 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   Future<void> _avanzarAlSiguienteEstado(String estadoNuevo) async {
     // "Resuelto" no se puede deshacer, así que se pide confirmación.
     if (estadoNuevo == EstadosTicket.resuelto) {
-      final personaConfirmo = await _confirmarMarcarComoResuelto();
+      final personaConfirmo = await _confirmar(
+        titulo: '¿Marcar como resuelto?',
+        mensaje:
+            'Después de esto ya no podrás cambiar el estado de esta solicitud.',
+        textoDelBoton: 'Sí, resolver',
+      );
       if (!personaConfirmo || !mounted) return;
     }
 
@@ -165,31 +307,123 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
     );
   }
 
-  Future<bool> _confirmarMarcarComoResuelto() async {
-    final respuesta = await showDialog<bool>(
-      context: context,
-      builder: (contextoDelDialogo) => AlertDialog(
-        title: const Text('¿Marcar como resuelto?'),
-        content: const Text(
-          'Después de esto ya no podrás cambiar el estado de esta solicitud.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(contextoDelDialogo).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(contextoDelDialogo).pop(true),
-            child: const Text(
-              'Sí, resolver',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
+  Future<void> _liberarSolicitud() async {
+    final confirmo = await _confirmar(
+      titulo: '¿Liberar esta solicitud?',
+      mensaje: 'Volverá a la lista de solicitudes sin asignar para que '
+          'la tome otro técnico.',
+      textoDelBoton: 'Sí, liberar',
+    );
+    if (!confirmo || !mounted) return;
+
+    await _ejecutarAccion(
+      () => ServicioTickets.liberarTicket(_ticket!),
+      mensajeDeExito: 'Solicitud liberada.',
+    );
+  }
+
+  Future<void> _cancelarSolicitud() async {
+    final confirmo = await _confirmar(
+      titulo: '¿Cancelar esta solicitud?',
+      mensaje: 'Quedará como "Cancelada" y ya no se atenderá.',
+      textoDelBoton: 'Sí, cancelar',
+    );
+    if (!confirmo || !mounted) return;
+
+    await _ejecutarAccion(
+      () => ServicioTickets.cancelarTicket(_ticket!),
+      mensajeDeExito: 'Solicitud cancelada.',
+    );
+  }
+
+  Future<void> _editarSolicitud() async {
+    final ticketActualizado = await Navigator.of(context).push<Ticket>(
+      MaterialPageRoute(
+        builder: (_) => PantallaEditarTicket(ticket: _ticket!),
       ),
     );
 
-    return respuesta == true;
+    if (ticketActualizado == null || !mounted) return;
+
+    setState(() => _ticket = ticketActualizado);
+    _mostrarMensaje('Solicitud actualizada.');
+  }
+
+  // ---- Solo administrador ----
+
+  Future<void> _reasignarSolicitud() async {
+    setState(() {
+      _estaActualizando = true;
+      _mensajeDeErrorDeAccion = null;
+    });
+
+    final tecnicos = await ServicioPerfiles.listarTecnicosActivos();
+
+    if (!mounted) return;
+    setState(() => _estaActualizando = false);
+
+    if (tecnicos == null) {
+      _mostrarMensaje('No se pudo cargar la lista de técnicos.');
+      return;
+    }
+    if (tecnicos.isEmpty) {
+      _mostrarMensaje('No hay técnicos activos.');
+      return;
+    }
+
+    final idElegido = await _elegirOpcion(
+      titulo: 'Asignar a un técnico',
+      opciones: {for (final t in tecnicos) t.id: t.nombreCompleto},
+    );
+    if (idElegido == null || !mounted) return;
+
+    await _ejecutarAccion(
+      () => ServicioTickets.reasignarTicket(
+        ticket: _ticket!,
+        idDelTecnico: idElegido,
+      ),
+      mensajeDeExito: 'Solicitud reasignada.',
+    );
+  }
+
+  Future<void> _cambiarEstadoComoAdministrador() async {
+    final opciones = Map<String, String>.of(TextosTicket.estadosVisibles)
+      ..remove(_ticket!.estado);
+
+    final estadoElegido = await _elegirOpcion(
+      titulo: 'Cambiar estado a...',
+      opciones: opciones,
+    );
+    if (estadoElegido == null || !mounted) return;
+
+    await _ejecutarAccion(
+      () => ServicioTickets.cambiarEstadoComoAdministrador(
+        ticket: _ticket!,
+        estadoNuevo: estadoElegido,
+      ),
+    );
+  }
+
+  Future<void> _eliminarSolicitud() async {
+    final confirmo = await _confirmar(
+      titulo: '¿Eliminar esta solicitud?',
+      mensaje: 'Dejará de verse para todos, excepto para el administrador. '
+          'Podrás restaurarla después.',
+      textoDelBoton: 'Sí, eliminar',
+    );
+    if (!confirmo || !mounted) return;
+
+    await _ejecutarAccion(
+      () => ServicioTickets.eliminarTicket(_ticket!.id),
+      mensajeDeExito: 'Solicitud eliminada.',
+    );
+  }
+
+  Future<void> _restaurarSolicitud() {
+    return _ejecutarAccion(
+      () => ServicioTickets.restaurarTicket(_ticket!.id),
+      mensajeDeExito: 'Solicitud restaurada.',
+    );
   }
 
   // ---------------------------------------------------------------
@@ -197,14 +431,14 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   // ---------------------------------------------------------------
 
   bool _puedeCambiarFotos(Ticket ticket) {
-    return widget.perfil.rol == Roles.solicitante &&
+    return _esSolicitante &&
         ticket.creadoPor == widget.perfil.id &&
-        ticket.estado == EstadosTicket.pendiente;
+        ticket.estado == EstadosTicket.pendiente &&
+        !ticket.estaEliminado;
   }
 
   bool _puedeQuitarFotos(Ticket ticket) {
-    return _puedeCambiarFotos(ticket) ||
-        widget.perfil.rol == Roles.administrador;
+    return _puedeCambiarFotos(ticket) || _esAdministrador;
   }
 
   Future<void> _agregarFoto() async {
@@ -240,28 +474,12 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   }
 
   Future<void> _quitarFoto(FotoTicket foto) async {
-    final respuesta = await showDialog<bool>(
-      context: context,
-      builder: (contextoDelDialogo) => AlertDialog(
-        title: const Text('¿Quitar esta foto?'),
-        content: const Text('La foto se borrará de la solicitud.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(contextoDelDialogo).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(contextoDelDialogo).pop(true),
-            child: const Text(
-              'Sí, quitar',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
+    final confirmo = await _confirmar(
+      titulo: '¿Quitar esta foto?',
+      mensaje: 'La foto se borrará de la solicitud.',
+      textoDelBoton: 'Sí, quitar',
     );
-
-    if (respuesta != true || !mounted) return;
+    if (!confirmo || !mounted) return;
 
     setState(() => _estaProcesandoFoto = true);
 
@@ -288,6 +506,24 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   // ---------------------------------------------------------------
 
   List<PasoDeLinea> _construirPasosDelHistorial(Ticket ticket) {
+    final fechaDeCreacion = '${_nombreDelSolicitante ?? 'Solicitante'} · '
+        '${FormatoFechas.fechaYHora(ticket.creadoEn)}';
+
+    if (ticket.estado == EstadosTicket.cancelado) {
+      return [
+        PasoDeLinea(
+          titulo: 'Creada',
+          detalle: fechaDeCreacion,
+          completado: true,
+        ),
+        PasoDeLinea(
+          titulo: 'Cancelada',
+          detalle: FormatoFechas.fechaYHora(ticket.actualizadoEn),
+          completado: true,
+        ),
+      ];
+    }
+
     final tieneTecnico = ticket.asignadoA != null;
     final estaResuelto = ticket.estado == EstadosTicket.resuelto;
     final llegoAEnProceso =
@@ -296,8 +532,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
     return [
       PasoDeLinea(
         titulo: 'Creada',
-        detalle: '${_nombreDelSolicitante ?? 'Solicitante'} · '
-            '${FormatoFechas.fechaYHora(ticket.creadoEn)}',
+        detalle: fechaDeCreacion,
         completado: true,
       ),
       PasoDeLinea(
@@ -320,6 +555,8 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
   @override
   Widget build(BuildContext context) {
+    final ocupado = _estaCargando || _estaActualizando || _estaProcesandoFoto;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Detalle'),
@@ -328,9 +565,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
           IconButton(
             tooltip: 'Actualizar',
             icon: const Icon(Icons.refresh),
-            onPressed: (_estaCargando || _estaActualizando || _estaProcesandoFoto)
-                ? null
-                : _cargarDatos,
+            onPressed: ocupado ? null : _cargarDatos,
           ),
         ],
       ),
@@ -372,6 +607,23 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        if (ticket.estaEliminado) ...[
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: colores.cancelado.fondo,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              'Esta solicitud está eliminada. Solo el administrador puede verla.',
+              style: TextStyle(
+                color: colores.cancelado.texto,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         EntradaEscalonada(
           posicion: 0,
           child: Column(
@@ -460,7 +712,9 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
             ),
           ),
         ),
-        ..._construirZonaDeAcciones(ticket),
+        ..._construirAccionesDelSolicitante(ticket),
+        ..._construirAccionesDelTecnico(ticket),
+        ..._construirAccionesDelAdministrador(ticket),
       ],
     );
   }
@@ -511,25 +765,15 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
     ];
   }
 
-  /// Los botones de acción solo existen para el rol técnico.
-  List<Widget> _construirZonaDeAcciones(Ticket ticket) {
-    final esTecnico = widget.perfil.rol == Roles.tecnico;
-    if (!esTecnico) return [];
-
-    final puedeTomarla =
-        ticket.estado == EstadosTicket.pendiente && ticket.asignadoA == null;
-
-    final esElTecnicoResponsable = ticket.asignadoA == widget.perfil.id;
-    final estadoSiguiente = TextosTicket.estadoSiguiente(ticket.estado);
-    final puedeAvanzar = esElTecnicoResponsable && estadoSiguiente != null;
-
-    if (!puedeTomarla && !puedeAvanzar) return [];
-
+  Widget _tarjetaDeAcciones({
+    required String titulo,
+    required List<Widget> hijos,
+  }) {
     final colorDelError = Theme.of(context).colorScheme.error;
 
-    return [
-      const SizedBox(height: 12),
-      EntradaEscalonada(
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: EntradaEscalonada(
         posicion: 5,
         child: Card(
           child: Padding(
@@ -537,9 +781,9 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Atención (solo técnico)',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                Text(
+                  titulo,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 12),
                 if (_mensajeDeErrorDeAccion != null) ...[
@@ -552,21 +796,132 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
                   ),
                   const SizedBox(height: 12),
                 ],
-                BotonPrincipal(
-                  texto: puedeTomarla
-                      ? 'Tomar esta solicitud'
-                      : TextosTicket.textoDelBotonParaAvanzarA(estadoSiguiente!),
-                  estaCargando: _estaActualizando,
-                  alPresionar: puedeTomarla
-                      ? _tomarSolicitud
-                      : () => _avanzarAlSiguienteEstado(estadoSiguiente!),
-                ),
+                ...hijos,
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Botón secundario (con espacio debajo) para las acciones de las tarjetas.
+  Widget _botonSecundario(String texto, VoidCallback? alPresionar) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: OutlinedButton(
+        onPressed: _estaActualizando ? null : alPresionar,
+        child: Text(texto),
+      ),
+    );
+  }
+
+  // ---- Solicitante: editar y cancelar mientras esté pendiente ----
+  List<Widget> _construirAccionesDelSolicitante(Ticket ticket) {
+    final puedeActuar = _esSolicitante &&
+        ticket.creadoPor == widget.perfil.id &&
+        ticket.estado == EstadosTicket.pendiente &&
+        !ticket.estaEliminado;
+
+    if (!puedeActuar) return [];
+
+    return [
+      _tarjetaDeAcciones(
+        titulo: 'Tu solicitud',
+        hijos: [
+          BotonPrincipal(
+            texto: 'Editar solicitud',
+            icono: Icons.edit_outlined,
+            alPresionar: _estaActualizando ? null : _editarSolicitud,
+          ),
+          _botonSecundario('Cancelar solicitud', _cancelarSolicitud),
+        ],
+      ),
     ];
+  }
+
+  // ---- Técnico: tomar, avanzar y liberar ----
+  List<Widget> _construirAccionesDelTecnico(Ticket ticket) {
+    if (!_esTecnico || ticket.estaEliminado) return [];
+
+    final puedeTomarla =
+        ticket.estado == EstadosTicket.pendiente && ticket.asignadoA == null;
+
+    final esElTecnicoResponsable = ticket.asignadoA == widget.perfil.id;
+    final estadoSiguiente = TextosTicket.estadoSiguiente(ticket.estado);
+    final puedeAvanzar = esElTecnicoResponsable && estadoSiguiente != null;
+    final puedeLiberar = _tiempoRestante != null;
+
+    if (!puedeTomarla && !puedeAvanzar && !puedeLiberar) return [];
+
+    return [
+      _tarjetaDeAcciones(
+        titulo: 'Atención (solo técnico)',
+        hijos: [
+          if (puedeTomarla || puedeAvanzar)
+            BotonPrincipal(
+              texto: puedeTomarla
+                  ? 'Tomar esta solicitud'
+                  : TextosTicket.textoDelBotonParaAvanzarA(estadoSiguiente!),
+              estaCargando: _estaActualizando,
+              alPresionar: puedeTomarla
+                  ? _tomarSolicitud
+                  : () => _avanzarAlSiguienteEstado(estadoSiguiente!),
+            ),
+          if (puedeLiberar) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Puedes liberarla durante ${_formatearTiempo(_tiempoRestante!)}.',
+              style: TextStyle(color: context.coloresTechhelp.textoSecundario),
+            ),
+            _botonSecundario('Liberar solicitud', _liberarSolicitud),
+          ],
+        ],
+      ),
+    ];
+  }
+
+  // ---- Administrador: administración completa ----
+  List<Widget> _construirAccionesDelAdministrador(Ticket ticket) {
+    if (!_esAdministrador) return [];
+
+    final esDeAtencion = ticket.estado == EstadosTicket.pendiente ||
+        ticket.estado == EstadosTicket.asignado ||
+        ticket.estado == EstadosTicket.enProceso;
+
+    return [
+      _tarjetaDeAcciones(
+        titulo: 'Administración',
+        hijos: [
+          if (ticket.estaEliminado)
+            BotonPrincipal(
+              texto: 'Restaurar solicitud',
+              icono: Icons.restore,
+              estaCargando: _estaActualizando,
+              alPresionar: _restaurarSolicitud,
+            )
+          else ...[
+            BotonPrincipal(
+              texto: 'Editar datos',
+              icono: Icons.edit_outlined,
+              alPresionar: _estaActualizando ? null : _editarSolicitud,
+            ),
+            if (esDeAtencion)
+              _botonSecundario('Asignar / reasignar técnico', _reasignarSolicitud),
+            _botonSecundario('Cambiar estado', _cambiarEstadoComoAdministrador),
+            if (esDeAtencion)
+              _botonSecundario('Cancelar solicitud', _cancelarSolicitud),
+            _botonSecundario('Eliminar solicitud', _eliminarSolicitud),
+          ],
+        ],
+      ),
+    ];
+  }
+
+  String _formatearTiempo(Duration tiempo) {
+    final minutos = tiempo.inMinutes.toString().padLeft(2, '0');
+    final segundos = (tiempo.inSeconds % 60).toString().padLeft(2, '0');
+    return '$minutos:$segundos';
   }
 }
 
