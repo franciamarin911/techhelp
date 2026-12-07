@@ -1,3 +1,4 @@
+import 'package:techhelp/utils/plataforma.dart';
 // Valores fijos de la app. Deben escribirse EXACTAMENTE igual que en la
 // base de datos de Supabase (sin tildes, en minúscula).
 
@@ -48,11 +49,23 @@ class DominiosPermitidos {
 }
 
 /// Direcciones a las que regresa la app desde los enlaces del correo.
+/// Direcciones a las que regresa la app desde los enlaces del correo.
 class EnlacesApp {
   EnlacesApp._();
 
-  static const String confirmacionDeRegistro = 'techhelp://callback/confirmar';
-  static const String recuperacionDeContrasena = 'techhelp://callback/recuperar';
+  /// Dirección publicada de la web. La completarás en la Parte F.
+  static const String direccionWeb = 'https://CAMBIAR.vercel.app';
+
+  static String get confirmacionDeRegistro {
+    if (Plataforma.esWeb) return '${Uri.base.origin}/';
+    if (Plataforma.esWindows) return '$direccionWeb/';
+    return 'techhelp://callback/confirmar';
+  }
+
+  static String get recuperacionDeContrasena {
+    if (Plataforma.esWeb) return '${Uri.base.origin}/';
+    return 'techhelp://callback/recuperar';
+  }
 }
 
 /// Reglas de negocio que la app muestra. Deben coincidir con la base de datos.

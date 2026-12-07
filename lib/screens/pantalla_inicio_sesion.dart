@@ -9,6 +9,7 @@ import 'package:techhelp/utils/validaciones.dart';
 import 'package:techhelp/widgets/boton_principal.dart';
 import 'package:techhelp/widgets/boton_tema.dart';
 import 'package:techhelp/widgets/entrada_escalonada.dart';
+import 'package:techhelp/utils/plataforma.dart';
 
 class PantallaInicioSesion extends StatefulWidget {
   const PantallaInicioSesion({super.key});
@@ -67,6 +68,20 @@ class _EstadoPantallaInicioSesion extends State<PantallaInicioSesion> {
 
   void _abrirPantalla(Widget pantalla) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => pantalla));
+  }
+
+  void _recuperarContrasena() {
+    if (Plataforma.esWindows) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Para recuperar tu contraseña usa la versión web o la del celular.',
+          ),
+        ),
+      );
+      return;
+    }
+    _abrirPantalla(const PantallaRecuperarContrasena());
   }
 
   @override
@@ -200,11 +215,7 @@ class _EstadoPantallaInicioSesion extends State<PantallaInicioSesion> {
                 ),
                 const SizedBox(height: 12),
                 TextButton(
-                  onPressed: _estaIniciandoSesion
-                      ? null
-                      : () => _abrirPantalla(
-                            const PantallaRecuperarContrasena(),
-                          ),
+                  onPressed: _estaIniciandoSesion ? null : _recuperarContrasena,
                   child: const Text('¿Olvidaste tu contraseña?'),
                 ),
                 const SizedBox(height: 4),

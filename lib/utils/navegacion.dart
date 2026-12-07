@@ -3,7 +3,7 @@ import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/screens/pantalla_bandeja_tecnica.dart';
 import 'package:techhelp/screens/pantalla_inicio_sesion.dart';
 import 'package:techhelp/screens/pantalla_inicio_solicitante.dart';
-import 'package:techhelp/screens/pantalla_panel_administrador.dart';
+import 'package:techhelp/screens/pantalla_administrador_adaptable.dart';
 import 'package:techhelp/services/servicio_autenticacion.dart';
 import 'package:techhelp/utils/constantes_app.dart';
 
@@ -13,7 +13,7 @@ Widget pantallaSegunElRol(PerfilUsuario perfil) {
     case Roles.tecnico:
       return PantallaBandejaTecnica(perfil: perfil);
     case Roles.administrador:
-      return PantallaPanelAdministrador(perfil: perfil);
+      return PantallaAdministradorAdaptable(perfil: perfil);
     default:
       return PantallaInicioSolicitante(perfil: perfil);
   }

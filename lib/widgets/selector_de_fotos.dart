@@ -2,10 +2,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/models/foto_ticket.dart';
 import 'package:techhelp/utils/tema_app.dart';
+import 'package:techhelp/utils/plataforma.dart';
 
 /// Pregunta si la foto viene de la cámara o de la galería.
 /// Devuelve null si la persona cierra el menú.
 Future<ImageSource?> pedirOrigenDeFoto(BuildContext contexto) {
+  // En Windows se abre directamente el explorador de archivos.
+  if (Plataforma.esWindows) return Future.value(ImageSource.gallery);
   return showModalBottomSheet<ImageSource>(
     context: contexto,
     showDragHandle: true,
@@ -16,8 +19,7 @@ Future<ImageSource?> pedirOrigenDeFoto(BuildContext contexto) {
           ListTile(
             leading: const Icon(Icons.photo_camera_outlined),
             title: const Text('Tomar foto'),
-            onTap: () =>
-                Navigator.of(contextoDeLaHoja).pop(ImageSource.camera),
+            onTap: () => Navigator.of(contextoDeLaHoja).pop(ImageSource.camera),
           ),
           ListTile(
             leading: const Icon(Icons.photo_library_outlined),
@@ -138,7 +140,9 @@ class SelectorDeFotos extends StatelessWidget {
           ),
           child: Icon(
             Icons.add_a_photo_outlined,
-            color: esLaSiguienteLibre ? esquema.primary : colores.textoSecundario,
+            color: esLaSiguienteLibre
+                ? esquema.primary
+                : colores.textoSecundario,
           ),
         ),
       ),

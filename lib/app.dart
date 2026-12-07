@@ -6,6 +6,7 @@ import 'package:techhelp/screens/pantalla_raiz.dart';
 import 'package:techhelp/services/controlador_tema.dart';
 import 'package:techhelp/services/servicio_autenticacion.dart';
 import 'package:techhelp/utils/tema_app.dart';
+import 'package:techhelp/widgets/marco_responsivo.dart';
 
 /// Permite abrir pantallas desde fuera de un widget (por ejemplo,
 /// cuando llega un enlace del correo).
@@ -26,7 +27,13 @@ class _EstadoAplicacionTechhelp extends State<AplicacionTechhelp> {
     super.initState();
     _suscripcionDeRecuperacion = ServicioAutenticacion
         .cuandoSeAbreEnlaceDeRecuperacion
-        .listen((_) => _abrirPantallaDeNuevaContrasena());
+        .listen((_) {
+          // En la web el aviso puede llegar antes de que exista la pantalla.
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _abrirPantallaDeNuevaContrasena(),
+          );
+          WidgetsBinding.instance.ensureVisualUpdate();
+        });
   }
 
   @override
@@ -60,6 +67,7 @@ class _EstadoAplicacionTechhelp extends State<AplicacionTechhelp> {
           themeMode: controladorTema.modo,
           themeAnimationDuration: const Duration(milliseconds: 250),
           home: const PantallaRaiz(),
+          builder: (contexto, hijo) => MarcoResponsivo(child: hijo!),
         );
       },
     );
