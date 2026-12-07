@@ -1,7 +1,7 @@
 // Edge Function "gestionar-usuarios"
 // Solo un ADMINISTRADOR ACTIVO puede usarla.
 // Acciones: crear_tecnico, cambiar_activo, restablecer_contrasena.
-import { withSupabase } from 'npm:@supabase/server@1'
+import { withSupabase } from 'jsr:@supabase/server@^1'
 
 const PATRON_CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
