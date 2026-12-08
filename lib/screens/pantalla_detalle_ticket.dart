@@ -76,7 +76,8 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   void _revisarTemporizador() {
     final ticket = _ticket;
 
-    final aplica = ticket != null &&
+    final aplica =
+        ticket != null &&
         _esTecnico &&
         ticket.asignadoA == widget.perfil.id &&
         (ticket.estado == EstadosTicket.asignado ||
@@ -133,8 +134,9 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
       setState(() {
         _ticket = ticket;
         _nombreDelSolicitante = nombresPorId[ticket.creadoPor];
-        _nombreDelTecnico =
-            ticket.asignadoA == null ? null : nombresPorId[ticket.asignadoA];
+        _nombreDelTecnico = ticket.asignadoA == null
+            ? null
+            : nombresPorId[ticket.asignadoA];
         _fotos = fotos;
         _fallaronLasFotos = fallaronLasFotos;
         _estaCargando = false;
@@ -150,9 +152,8 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   }
 
   void _mostrarMensaje(String mensaje) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensaje)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   // ---------------------------------------------------------------
@@ -310,7 +311,8 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   Future<void> _liberarSolicitud() async {
     final confirmo = await _confirmar(
       titulo: '¿Liberar esta solicitud?',
-      mensaje: 'Volverá a la lista de solicitudes sin asignar para que '
+      mensaje:
+          'Volverá a la lista de solicitudes sin asignar para que '
           'la tome otro técnico.',
       textoDelBoton: 'Sí, liberar',
     );
@@ -338,9 +340,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
   Future<void> _editarSolicitud() async {
     final ticketActualizado = await Navigator.of(context).push<Ticket>(
-      MaterialPageRoute(
-        builder: (_) => PantallaEditarTicket(ticket: _ticket!),
-      ),
+      MaterialPageRoute(builder: (_) => PantallaEditarTicket(ticket: _ticket!)),
     );
 
     if (ticketActualizado == null || !mounted) return;
@@ -407,7 +407,8 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   Future<void> _eliminarSolicitud() async {
     final confirmo = await _confirmar(
       titulo: '¿Eliminar esta solicitud?',
-      mensaje: 'Dejará de verse para todos, excepto para el administrador. '
+      mensaje:
+          'Dejará de verse para todos, excepto para el administrador. '
           'Podrás restaurarla después.',
       textoDelBoton: 'Sí, eliminar',
     );
@@ -451,10 +452,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
       setState(() => _estaProcesandoFoto = true);
 
-      await ServicioFotos.subirFoto(
-        idDelTicket: _ticket!.id,
-        imagen: imagen,
-      );
+      await ServicioFotos.subirFoto(idDelTicket: _ticket!.id, imagen: imagen);
 
       final fotos = await ServicioFotos.listarFotosDelTicket(_ticket!.id);
 
@@ -506,7 +504,8 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   // ---------------------------------------------------------------
 
   List<PasoDeLinea> _construirPasosDelHistorial(Ticket ticket) {
-    final fechaDeCreacion = '${_nombreDelSolicitante ?? 'Solicitante'} · '
+    final fechaDeCreacion =
+        '${_nombreDelSolicitante ?? 'Solicitante'} · '
         '${FormatoFechas.fechaYHora(ticket.creadoEn)}';
 
     if (ticket.estado == EstadosTicket.cancelado) {
@@ -530,11 +529,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
         ticket.estado == EstadosTicket.enProceso || estaResuelto;
 
     return [
-      PasoDeLinea(
-        titulo: 'Creada',
-        detalle: fechaDeCreacion,
-        completado: true,
-      ),
+      PasoDeLinea(titulo: 'Creada', detalle: fechaDeCreacion, completado: true),
       PasoDeLinea(
         titulo: 'Aceptada por un técnico',
         detalle: tieneTecnico
@@ -596,7 +591,8 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
     if (_mensajeDeErrorDeCarga != null || ticket == null) {
       return EstadoDeError(
-        mensaje: _mensajeDeErrorDeCarga ??
+        mensaje:
+            _mensajeDeErrorDeCarga ??
             'No se pudo cargar la solicitud. Inténtalo de nuevo.',
         alReintentar: _cargarDatos,
       );
@@ -615,7 +611,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
-              'Esta solicitud está eliminada. Solo el administrador puede verla.',
+              'Solicitud archivada. Solo visible para administración.',
               style: TextStyle(
                 color: colores.cancelado.texto,
                 fontWeight: FontWeight.w600,
@@ -739,7 +735,10 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
               children: [
                 Text(
                   'Fotos (${_fotos.length}/${ServicioFotos.maximoDeFotos})',
-                  style: TextStyle(fontSize: 13, color: colores.textoSecundario),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colores.textoSecundario,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (_fallaronLasFotos)
@@ -782,8 +781,10 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  titulo,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  titulo.toUpperCase(),
+                  style: EstiloHud.etiqueta(
+                    context.coloresTechhelp.textoSecundario,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (_mensajeDeErrorDeAccion != null) ...[
@@ -818,7 +819,8 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
   // ---- Solicitante: editar y cancelar mientras esté pendiente ----
   List<Widget> _construirAccionesDelSolicitante(Ticket ticket) {
-    final puedeActuar = _esSolicitante &&
+    final puedeActuar =
+        _esSolicitante &&
         ticket.creadoPor == widget.perfil.id &&
         ticket.estado == EstadosTicket.pendiente &&
         !ticket.estaEliminado;
@@ -827,7 +829,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
     return [
       _tarjetaDeAcciones(
-        titulo: 'Tu solicitud',
+        titulo: 'Acciones',
         hijos: [
           BotonPrincipal(
             texto: 'Editar solicitud',
@@ -856,7 +858,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
     return [
       _tarjetaDeAcciones(
-        titulo: 'Atención (solo técnico)',
+        titulo: 'Gestión del caso',
         hijos: [
           if (puedeTomarla || puedeAvanzar)
             BotonPrincipal(
@@ -885,13 +887,14 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   List<Widget> _construirAccionesDelAdministrador(Ticket ticket) {
     if (!_esAdministrador) return [];
 
-    final esDeAtencion = ticket.estado == EstadosTicket.pendiente ||
+    final esDeAtencion =
+        ticket.estado == EstadosTicket.pendiente ||
         ticket.estado == EstadosTicket.asignado ||
         ticket.estado == EstadosTicket.enProceso;
 
     return [
       _tarjetaDeAcciones(
-        titulo: 'Administración',
+        titulo: 'Control del caso',
         hijos: [
           if (ticket.estaEliminado)
             BotonPrincipal(
@@ -907,7 +910,10 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
               alPresionar: _estaActualizando ? null : _editarSolicitud,
             ),
             if (esDeAtencion)
-              _botonSecundario('Asignar / reasignar técnico', _reasignarSolicitud),
+              _botonSecundario(
+                'Asignar / reasignar técnico',
+                _reasignarSolicitud,
+              ),
             _botonSecundario('Cambiar estado', _cambiarEstadoComoAdministrador),
             if (esDeAtencion)
               _botonSecundario('Cancelar solicitud', _cancelarSolicitud),

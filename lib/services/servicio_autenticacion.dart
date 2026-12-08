@@ -3,6 +3,7 @@ import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/services/servicio_supabase.dart';
 import 'package:techhelp/utils/constantes_app.dart';
 import 'package:techhelp/services/catalogo_categorias.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Error con un mensaje listo para mostrarle a la persona (en español).
 class ErrorAutenticacion implements Exception {
@@ -16,6 +17,54 @@ class ErrorAutenticacion implements Exception {
 /// Inicio de sesión, registro, recuperación de contraseña y perfil con rol.
 class ServicioAutenticacion {
   ServicioAutenticacion._();
+
+  static const String _claveDeRecuperacionPendiente = 'recuperacion_pendiente';
+
+  /// Dirección con la que se abrió la app (se guarda antes de que
+  /// Supabase la procese).
+  static Uri _enlaceDeInicio = Uri();
+
+  static void recordarEnlaceDeInicio() {
+    _enlaceDeInicio = Uri.base;
+  }
+
+  static Future<void> _guardarMarcaDeRecuperacion(bool valor) async {
+    try {
+      final preferencias = await SharedPreferences.getInstance();
+      await preferencias.setBool(_claveDeRecuperacionPendiente, valor);
+    } catch (_) {
+      // Si no se puede guardar, la recuperación sigue funcionando en el celular.
+    }
+  }
+
+  /// Verdadero si la app se abrió desde el enlace de recuperación que la
+  /// persona pidió en este mismo navegador.
+  static Future<bool> debeAbrirNuevaContrasenaAlIniciar() async {
+    final enlace = _enlaceDeInicio;
+    final llegoPorEnlace =
+        enlace.queryParameters.containsKey('code') ||
+        enlace.fragment.contains('type=recovery');
+    if (!llegoPorEnlace) return false;
+
+    try {
+      final preferencias = await SharedPreferences.getInstance();
+      if (preferencias.getBool(_claveDeRecuperacionPendiente) != true) {
+        return false;
+      }
+
+      // Se espera un momento a que Supabase abra la sesión del enlace.
+      for (var intento = 0; intento < 20; intento++) {
+        if (haySesionActiva) {
+          await preferencias.setBool(_claveDeRecuperacionPendiente, false);
+          return true;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    } catch (_) {
+      return false;
+    }
+    return false;
+  }
 
   static const String _mensajeSinConexion =
       'No se pudo conectar. Revisa tu internet e inténtalo de nuevo.';
@@ -195,6 +244,7 @@ class ServicioAutenticacion {
         correo.trim().toLowerCase(),
         redirectTo: EnlacesApp.recuperacionDeContrasena,
       );
+      await _guardarMarcaDeRecuperacion(true);
     } on AuthException catch (error) {
       if (_esLimiteDeCorreos(error)) {
         throw const ErrorAutenticacion(_mensajeLimiteDeCorreos);
@@ -216,6 +266,7 @@ class ServicioAutenticacion {
       await ServicioSupabase.cliente.auth.updateUser(
         UserAttributes(password: contrasenaNueva),
       );
+      await _guardarMarcaDeRecuperacion(false);
     } on AuthException catch (error) {
       final mensajeEnMinuscula = error.message.toLowerCase();
 

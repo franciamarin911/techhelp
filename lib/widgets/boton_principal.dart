@@ -2,7 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/utils/movimiento.dart';
 import 'package:techhelp/widgets/presionable.dart';
 
-/// Botón principal: cambia a un círculo de carga y luego a una palomita.
+/// Botón principal con resplandor: cambia a un círculo de carga y luego a
+/// una palomita.
 class BotonPrincipal extends StatelessWidget {
   final String texto;
   final VoidCallback? alPresionar;
@@ -22,15 +23,31 @@ class BotonPrincipal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final estaOcupado = estaCargando || mostrarExito;
+    final colorPrimario = Theme.of(context).colorScheme.primary;
 
     return Presionable(
       activo: alPresionar != null && !estaOcupado,
-      child: FilledButton(
-        // Mientras está ocupado ignora los toques, pero conserva su color.
-        onPressed: estaOcupado ? () {} : alPresionar,
-        child: AnimatedSwitcher(
-          duration: Movimiento.duracion(context, Movimiento.normal),
-          child: _construirContenido(context),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: alPresionar == null
+              ? const []
+              : [
+                  BoxShadow(
+                    color: colorPrimario.withValues(alpha: 0.30),
+                    blurRadius: 18,
+                    spreadRadius: -4,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+        ),
+        child: FilledButton(
+          // Mientras está ocupado ignora los toques, pero conserva su color.
+          onPressed: estaOcupado ? () {} : alPresionar,
+          child: AnimatedSwitcher(
+            duration: Movimiento.duracion(context, Movimiento.normal),
+            child: _construirContenido(context),
+          ),
         ),
       ),
     );

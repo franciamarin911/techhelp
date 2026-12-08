@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:techhelp/widgets/fondo_hud.dart';
 
 /// Cuando es true, la app usa todo el ancho de la ventana.
 final ValueNotifier<bool> usarAnchoCompleto = ValueNotifier<bool>(false);
 
 const double _anchoDeColumna = 760;
 
-/// Envuelve toda la app y limita su ancho en pantallas grandes.
+/// Envuelve toda la app: pone el fondo y limita el ancho en pantallas grandes.
 class MarcoResponsivo extends StatelessWidget {
   final Widget child;
 
@@ -13,19 +14,23 @@ class MarcoResponsivo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: usarAnchoCompleto,
-      builder: (contexto, anchoCompleto, _) => ColoredBox(
-        color: Theme.of(contexto).scaffoldBackgroundColor,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: anchoCompleto ? double.infinity : _anchoDeColumna,
+    return Stack(
+      children: [
+        const Positioned.fill(child: FondoHud()),
+        Positioned.fill(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: usarAnchoCompleto,
+            builder: (contexto, anchoCompleto, _) => Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: anchoCompleto ? double.infinity : _anchoDeColumna,
+                ),
+                child: child,
+              ),
             ),
-            child: child,
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -38,13 +43,10 @@ class PantallaCentrada extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _anchoDeColumna),
-          child: child,
-        ),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _anchoDeColumna),
+        child: child,
       ),
     );
   }

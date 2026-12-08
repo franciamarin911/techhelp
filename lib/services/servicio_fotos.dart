@@ -115,8 +115,8 @@ class ServicioFotos {
         );
 
       final enviada = await peticion.send().timeout(
-            const Duration(seconds: 60),
-          );
+        const Duration(seconds: 60),
+      );
       final respuesta = await http.Response.fromStream(enviada);
 
       if (respuesta.statusCode != 200) {
@@ -190,6 +190,9 @@ class ServicioFotos {
       final detalles = error.details;
       if (detalles is Map && detalles['mensaje'] is String) {
         mensaje = detalles['mensaje'] as String;
+        if (detalles['codigo'] is String) {
+          mensaje = '$mensaje (código: ${detalles['codigo']})';
+        }
       } else if (error.status == 401 || error.status == 403) {
         mensaje = 'No tienes permiso para realizar esta acción.';
       }

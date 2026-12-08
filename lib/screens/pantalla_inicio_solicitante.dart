@@ -66,7 +66,11 @@ class _EstadoPantallaInicioSolicitante
     switch (_filtroElegido) {
       case _filtroActivas:
         return todosLosTickets
-            .where((ticket) => ticket.estado != EstadosTicket.resuelto)
+            .where(
+              (ticket) =>
+                  ticket.estado != EstadosTicket.resuelto &&
+                  ticket.estado != EstadosTicket.cancelado,
+            )
             .toList();
       case _filtroResueltas:
         return todosLosTickets
@@ -91,10 +95,10 @@ class _EstadoPantallaInicioSolicitante
     _recargarLaLista();
   }
 
-    Future<void> _abrirFormularioDeNuevaSolicitud() async {
-    final fotosQueFallaron = await Navigator.of(context).push<int>(
-      MaterialPageRoute(builder: (_) => const PantallaNuevoTicket()),
-    );
+  Future<void> _abrirFormularioDeNuevaSolicitud() async {
+    final fotosQueFallaron = await Navigator.of(
+      context,
+    ).push<int>(MaterialPageRoute(builder: (_) => const PantallaNuevoTicket()));
 
     // null = la persona canceló y no se creó nada.
     if (fotosQueFallaron == null || !mounted) return;
@@ -104,11 +108,10 @@ class _EstadoPantallaInicioSolicitante
     final mensaje = fotosQueFallaron == 0
         ? 'Solicitud enviada correctamente.'
         : 'Solicitud enviada, pero $fotosQueFallaron foto(s) no se pudieron '
-            'subir. Puedes agregarlas desde el detalle.';
+              'subir. Puedes agregarlas desde el detalle.';
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensaje)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   @override

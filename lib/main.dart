@@ -8,7 +8,10 @@ Future<void> main() async {
   // Necesario antes de usar plugins o código asíncrono al arrancar.
   WidgetsFlutterBinding.ensureInitialized();
 
-    await Supabase.initialize(
+  // Se guarda la dirección de apertura antes de que Supabase la procese.
+  ServicioAutenticacion.recordarEnlaceDeInicio();
+
+  await Supabase.initialize(
     url: ConfiguracionSupabase.urlDelProyecto,
     publishableKey: ConfiguracionSupabase.clavePublicable,
   );

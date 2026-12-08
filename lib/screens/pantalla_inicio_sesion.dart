@@ -111,13 +111,23 @@ class _EstadoPantallaInicioSesion extends State<PantallaInicioSesion> {
                         width: 56,
                         height: 56,
                         decoration: BoxDecoration(
-                          color: esquema.primary,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: esquema.primary,
+                            width: 1.5,
+                          ),
+                          color: esquema.primary.withValues(alpha: 0.12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: esquema.primary.withValues(alpha: 0.35),
+                              blurRadius: 22,
+                            ),
+                          ],
                         ),
                         child: Icon(
-                          Icons.support_agent,
-                          size: 30,
-                          color: esquema.onPrimary,
+                          Icons.hub_outlined,
+                          size: 28,
+                          color: esquema.primary,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -126,14 +136,14 @@ class _EstadoPantallaInicioSesion extends State<PantallaInicioSesion> {
                         style: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: -0.8,
+                          letterSpacing: 4,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Pide ayuda técnica y sigue tu solicitud.',
-                        style: TextStyle(
-                          color: context.coloresTechhelp.textoSecundario,
+                        'CENTRO DE SOPORTE TÉCNICO',
+                        style: EstiloHud.etiqueta(
+                          context.coloresTechhelp.textoSecundario,
                         ),
                       ),
                     ],

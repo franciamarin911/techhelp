@@ -25,21 +25,31 @@ class _EstadoAplicacionTechhelp extends State<AplicacionTechhelp> {
   @override
   void initState() {
     super.initState();
+
     _suscripcionDeRecuperacion = ServicioAutenticacion
         .cuandoSeAbreEnlaceDeRecuperacion
         .listen((_) {
-          // En la web el aviso puede llegar antes de que exista la pantalla.
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => _abrirPantallaDeNuevaContrasena(),
-          );
-          WidgetsBinding.instance.ensureVisualUpdate();
-        });
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _abrirPantallaDeNuevaContrasena());
+      WidgetsBinding.instance.ensureVisualUpdate();
+    });
+
+    // En la web el aviso puede haber llegado antes de este punto.
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _revisarEnlaceAlIniciar());
   }
 
   @override
   void dispose() {
     _suscripcionDeRecuperacion?.cancel();
     super.dispose();
+  }
+
+  Future<void> _revisarEnlaceAlIniciar() async {
+    final debeAbrir =
+        await ServicioAutenticacion.debeAbrirNuevaContrasenaAlIniciar();
+    if (!debeAbrir || !mounted) return;
+    _abrirPantallaDeNuevaContrasena();
   }
 
   void _abrirPantallaDeNuevaContrasena() {
@@ -66,8 +76,8 @@ class _EstadoAplicacionTechhelp extends State<AplicacionTechhelp> {
           darkTheme: TemaApp.temaOscuro,
           themeMode: controladorTema.modo,
           themeAnimationDuration: const Duration(milliseconds: 250),
-          home: const PantallaRaiz(),
           builder: (contexto, hijo) => MarcoResponsivo(child: hijo!),
+          home: const PantallaRaiz(),
         );
       },
     );

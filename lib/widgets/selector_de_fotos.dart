@@ -7,8 +7,11 @@ import 'package:techhelp/utils/plataforma.dart';
 /// Pregunta si la foto viene de la cámara o de la galería.
 /// Devuelve null si la persona cierra el menú.
 Future<ImageSource?> pedirOrigenDeFoto(BuildContext contexto) {
-  // En Windows se abre directamente el explorador de archivos.
-  if (Plataforma.esWindows) return Future.value(ImageSource.gallery);
+  // En web y Windows no hay cámara integrada: se abre el selector de archivos.
+  // (En un celular, el navegador ofrece la cámara dentro de ese selector.)
+  if (Plataforma.esWeb || Plataforma.esWindows) {
+    return Future.value(ImageSource.gallery);
+  }
   return showModalBottomSheet<ImageSource>(
     context: contexto,
     showDragHandle: true,
