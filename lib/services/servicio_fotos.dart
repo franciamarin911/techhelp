@@ -25,6 +25,9 @@ class ServicioFotos {
 
   static const int maximoDeFotos = 3;
 
+  /// Motivo del último fallo al subir una foto (para mostrárselo a la persona).
+  static String? ultimoError;
+
   static const int _maximoDeBytes = 5 * 1024 * 1024;
   static const String _nombreDeLaFuncion = 'fotos-ticket';
 

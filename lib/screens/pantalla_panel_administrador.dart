@@ -4,9 +4,9 @@ import 'package:techhelp/models/ticket.dart';
 import 'package:techhelp/screens/pantalla_categorias.dart';
 import 'package:techhelp/screens/pantalla_detalle_ticket.dart';
 import 'package:techhelp/screens/pantalla_usuarios.dart';
-import 'package:techhelp/services/catalogo_categorias.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
 import 'package:techhelp/utils/constantes_app.dart';
+import 'package:techhelp/utils/filtro_solicitudes.dart';
 import 'package:techhelp/utils/navegacion.dart';
 import 'package:techhelp/utils/tema_app.dart';
 import 'package:techhelp/utils/textos_ticket.dart';
@@ -15,6 +15,7 @@ import 'package:techhelp/widgets/boton_tema.dart';
 import 'package:techhelp/widgets/entrada_escalonada.dart';
 import 'package:techhelp/widgets/esqueletos.dart';
 import 'package:techhelp/widgets/estados_de_pantalla.dart';
+import 'package:techhelp/widgets/lista_paginada_de_solicitudes.dart';
 import 'package:techhelp/widgets/tarjeta_conteo.dart';
 import 'package:techhelp/widgets/tarjeta_ticket.dart';
 
@@ -30,19 +31,21 @@ class PantallaPanelAdministrador extends StatefulWidget {
 
 class _EstadoPantallaPanelAdministrador
     extends State<PantallaPanelAdministrador> {
-  /// Valor especial de los filtros que significa "no filtrar".
-  static const String _valorTodos = 'todos';
-
   late Future<List<Ticket>> _futuroDeLosTickets;
+  final ControladorDeLista _controladorDeLista = ControladorDeLista();
 
-  String _estadoFiltrado = _valorTodos;
-  String _categoriaFiltrada = _valorTodos;
   bool _mostrarEliminadas = false;
 
   @override
   void initState() {
     super.initState();
     _futuroDeLosTickets = ServicioTickets.listarTodosLosTickets();
+  }
+
+  @override
+  void dispose() {
+    _controladorDeLista.dispose();
+    super.dispose();
   }
 
   void _recargarLaLista() {
@@ -74,27 +77,6 @@ class _EstadoPantallaPanelAdministrador
     return _abrirPantalla(
       PantallaDetalleTicket(idDelTicket: ticket.id, perfil: widget.perfil),
     );
-  }
-
-  void _quitarFiltros() {
-    setState(() {
-      _estadoFiltrado = _valorTodos;
-      _categoriaFiltrada = _valorTodos;
-    });
-  }
-
-  bool get _hayFiltrosActivos =>
-      _estadoFiltrado != _valorTodos || _categoriaFiltrada != _valorTodos;
-
-  /// Aplica los filtros elegidos sobre las solicitudes a mostrar.
-  List<Ticket> _aplicarFiltros(List<Ticket> tickets) {
-    return tickets.where((ticket) {
-      final coincideElEstado =
-          _estadoFiltrado == _valorTodos || ticket.estado == _estadoFiltrado;
-      final coincideLaCategoria = _categoriaFiltrada == _valorTodos ||
-          ticket.categoria == _categoriaFiltrada;
-      return coincideElEstado && coincideLaCategoria;
-    }).toList();
   }
 
   /// Cuenta cuántos tickets hay en cada estado.
@@ -187,223 +169,120 @@ class _EstadoPantallaPanelAdministrador
 
     final ticketsParaLaLista =
         _mostrarEliminadas ? todosLosTickets : ticketsVigentes;
-    final ticketsFiltrados = _aplicarFiltros(ticketsParaLaLista);
 
-    return RefreshIndicator(
-      onRefresh: _actualizarDeslizando,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(
-            'Hola, ${widget.perfil.nombreCompleto}',
-            style: TextStyle(fontSize: 15, color: colores.textoSecundario),
+    final encabezado = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Hola, ${widget.perfil.nombreCompleto}',
+          style: TextStyle(fontSize: 15, color: colores.textoSecundario),
+        ),
+        const SizedBox(height: 16),
+        EntradaEscalonada(
+          posicion: 0,
+          child: TarjetaConteo(
+            titulo: 'Total de solicitudes',
+            cantidad: ticketsVigentes.length,
+            colorDelNumero: Theme.of(context).colorScheme.primary,
           ),
-          const SizedBox(height: 16),
-          EntradaEscalonada(
-            posicion: 0,
-            child: TarjetaConteo(
-              titulo: 'Total de solicitudes',
-              cantidad: ticketsVigentes.length,
-              colorDelNumero: Theme.of(context).colorScheme.primary,
-            ),
-          ),
-          const SizedBox(height: 12),
-          EntradaEscalonada(
-            posicion: 1,
-            child: Row(
-              children: [
-                Expanded(
-                  child: TarjetaConteo(
-                    titulo: 'Pendientes',
-                    cantidad: pendientes,
-                    colorDelNumero: colores.pendiente.texto,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TarjetaConteo(
-                    titulo: 'Asignados',
-                    cantidad: asignados,
-                    colorDelNumero: colores.asignado.texto,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          EntradaEscalonada(
-            posicion: 2,
-            child: Row(
-              children: [
-                Expanded(
-                  child: TarjetaConteo(
-                    titulo: 'En proceso',
-                    cantidad: enProceso,
-                    colorDelNumero: colores.enProceso.texto,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TarjetaConteo(
-                    titulo: 'Resueltos',
-                    cantidad: resueltos,
-                    colorDelNumero: colores.resuelto.texto,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          EntradaEscalonada(
-            posicion: 3,
-            child: BarraDistribucion(
-              segmentos: [
-                SegmentoDeBarra(
-                  cantidad: pendientes,
-                  color: colores.pendiente.texto,
-                ),
-                SegmentoDeBarra(
-                  cantidad: asignados,
-                  color: colores.asignado.texto,
-                ),
-                SegmentoDeBarra(
-                  cantidad: enProceso,
-                  color: colores.enProceso.texto,
-                ),
-                SegmentoDeBarra(
-                  cantidad: resueltos,
-                  color: colores.resuelto.texto,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Canceladas: $canceladas · Eliminadas: $cantidadDeEliminadas',
-            style: TextStyle(fontSize: 13, color: colores.textoSecundario),
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'Todas las solicitudes',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 12),
-          Row(
+        ),
+        const SizedBox(height: 12),
+        EntradaEscalonada(
+          posicion: 1,
+          child: Row(
             children: [
               Expanded(
-                child: _construirFiltro(
-                  etiqueta: 'Estado',
-                  valorElegido: _estadoFiltrado,
-                  opciones: TextosTicket.estadosVisibles,
-                  alElegir: (valor) => setState(() => _estadoFiltrado = valor),
+                child: TarjetaConteo(
+                  titulo: 'Pendientes',
+                  cantidad: pendientes,
+                  colorDelNumero: colores.pendiente.texto,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _construirFiltro(
-                  etiqueta: 'Categoría',
-                  valorElegido: _categoriaFiltrada,
-                  opciones: CatalogoCategorias.nombres,
-                  alElegir: (valor) =>
-                      setState(() => _categoriaFiltrada = valor),
+                child: TarjetaConteo(
+                  titulo: 'Asignados',
+                  cantidad: asignados,
+                  colorDelNumero: colores.asignado.texto,
                 ),
               ),
             ],
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Mostrar eliminadas'),
-            value: _mostrarEliminadas,
-            onChanged: (valor) => setState(() => _mostrarEliminadas = valor),
-          ),
-          Text(
-            'Mostrando ${ticketsFiltrados.length} de ${ticketsParaLaLista.length}',
-            style: TextStyle(fontSize: 13, color: colores.textoSecundario),
-          ),
-          const SizedBox(height: 12),
-          ..._construirLista(ticketsParaLaLista, ticketsFiltrados),
-        ],
-      ),
-    );
-  }
-
-  /// Menú desplegable de filtro. La opción "Todos" quita el filtro.
-  Widget _construirFiltro({
-    required String etiqueta,
-    required String valorElegido,
-    required Map<String, String> opciones,
-    required ValueChanged<String> alElegir,
-  }) {
-    // Si la categoría elegida dejó de existir, se muestra como "Todos".
-    final valorSeguro = (valorElegido == _valorTodos ||
-            opciones.containsKey(valorElegido))
-        ? valorElegido
-        : _valorTodos;
-
-    return DropdownButtonFormField<String>(
-      // La llave fuerza a reconstruir el menú cuando se quitan los filtros.
-      key: ValueKey('$etiqueta-$valorSeguro'),
-      initialValue: valorSeguro,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: etiqueta),
-      items: [
-        const DropdownMenuItem<String>(
-          value: _valorTodos,
-          child: Text('Todos'),
-        ),
-        ...opciones.entries.map(
-          (opcion) => DropdownMenuItem<String>(
-            value: opcion.key,
-            child: Text(opcion.value, overflow: TextOverflow.ellipsis),
-          ),
-        ),
-      ],
-      onChanged: (valor) {
-        if (valor == null) return;
-        alElegir(valor);
-      },
-    );
-  }
-
-  List<Widget> _construirLista(
-    List<Ticket> ticketsParaLaLista,
-    List<Ticket> ticketsFiltrados,
-  ) {
-    // No hay ninguna solicitud para mostrar.
-    if (ticketsParaLaLista.isEmpty) {
-      return const [
-        EstadoVacio(
-          icono: Icons.inbox_outlined,
-          titulo: 'Aún no hay solicitudes en el sistema.',
-        ),
-      ];
-    }
-
-    // Hay solicitudes, pero ninguna cumple los filtros elegidos.
-    if (ticketsFiltrados.isEmpty) {
-      return [
-        const EstadoVacio(
-          icono: Icons.filter_alt_off_outlined,
-          titulo: 'Ninguna solicitud coincide con los filtros.',
-        ),
-        if (_hayFiltrosActivos)
-          OutlinedButton(
-            onPressed: _quitarFiltros,
-            child: const Text('Quitar filtros'),
-          ),
-      ];
-    }
-
-    return [
-      for (var posicion = 0; posicion < ticketsFiltrados.length; posicion++) ...[
-        EntradaEscalonada(
-          posicion: posicion,
-          child: _construirTarjeta(ticketsFiltrados[posicion]),
         ),
         const SizedBox(height: 12),
+        EntradaEscalonada(
+          posicion: 2,
+          child: Row(
+            children: [
+              Expanded(
+                child: TarjetaConteo(
+                  titulo: 'En proceso',
+                  cantidad: enProceso,
+                  colorDelNumero: colores.enProceso.texto,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TarjetaConteo(
+                  titulo: 'Resueltos',
+                  cantidad: resueltos,
+                  colorDelNumero: colores.resuelto.texto,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        EntradaEscalonada(
+          posicion: 3,
+          child: BarraDistribucion(
+            segmentos: [
+              SegmentoDeBarra(
+                cantidad: pendientes,
+                color: colores.pendiente.texto,
+              ),
+              SegmentoDeBarra(
+                cantidad: asignados,
+                color: colores.asignado.texto,
+              ),
+              SegmentoDeBarra(
+                cantidad: enProceso,
+                color: colores.enProceso.texto,
+              ),
+              SegmentoDeBarra(
+                cantidad: resueltos,
+                color: colores.resuelto.texto,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Canceladas: $canceladas · Eliminadas: $cantidadDeEliminadas',
+          style: TextStyle(fontSize: 13, color: colores.textoSecundario),
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          'Todas las solicitudes',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Mostrar eliminadas'),
+          value: _mostrarEliminadas,
+          onChanged: (valor) => setState(() => _mostrarEliminadas = valor),
+        ),
       ],
-    ];
+    );
+
+    return ListaPaginadaDeSolicitudes(
+      controlador: _controladorDeLista,
+      tickets: ticketsParaLaLista,
+      alActualizar: _actualizarDeslizando,
+      tituloSiNoHay: 'Aún no hay solicitudes en el sistema.',
+      encabezado: encabezado,
+      constructorDeTarjeta: _construirTarjeta,
+    );
   }
 
   Widget _construirTarjeta(Ticket ticket) {

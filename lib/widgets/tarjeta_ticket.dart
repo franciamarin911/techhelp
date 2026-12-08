@@ -24,9 +24,6 @@ class TarjetaTicket extends StatelessWidget {
       fontSize: 13,
       color: colores.textoSecundario,
     );
-    final codigo = ticket.id.length >= 6
-        ? ticket.id.substring(0, 6).toUpperCase()
-        : ticket.id.toUpperCase();
 
     return Presionable(
       activo: alTocar != null,
@@ -53,10 +50,13 @@ class TarjetaTicket extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'ID $codigo',
+                          TextosTicket.categoria(ticket.categoria).toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: EstiloHud.etiqueta(colores.acento, tamano: 10.5),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       EtiquetaEstado(estado: ticket.estado),
                     ],
                   ),
@@ -72,8 +72,7 @@ class TarjetaTicket extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${TextosTicket.categoria(ticket.categoria)} · '
-                    '${ticket.ubicacion}',
+                    ticket.ubicacion,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: estiloSecundario,

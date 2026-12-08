@@ -4,12 +4,13 @@ import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/models/ticket.dart';
 import 'package:techhelp/screens/pantalla_detalle_ticket.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
+import 'package:techhelp/utils/filtro_solicitudes.dart';
 import 'package:techhelp/utils/navegacion.dart';
 import 'package:techhelp/widgets/boton_principal.dart';
 import 'package:techhelp/widgets/boton_tema.dart';
-import 'package:techhelp/widgets/entrada_escalonada.dart';
 import 'package:techhelp/widgets/esqueletos.dart';
 import 'package:techhelp/widgets/estados_de_pantalla.dart';
+import 'package:techhelp/widgets/lista_paginada_de_solicitudes.dart';
 import 'package:techhelp/widgets/tarjeta_ticket.dart';
 
 class PantallaBandejaTecnica extends StatefulWidget {
@@ -25,6 +26,9 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
   late Future<List<Ticket>> _futuroDeLosSinAsignar;
   late Future<List<Ticket>> _futuroDeMisCasos;
 
+  final ControladorDeLista _controladorSinAsignar = ControladorDeLista();
+  final ControladorDeLista _controladorMisCasos = ControladorDeLista();
+
   /// Id de la solicitud que se está tomando (evita toques repetidos).
   String? _idDeLaSolicitudQueSeEstaTomando;
 
@@ -33,6 +37,13 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
     super.initState();
     _futuroDeLosSinAsignar = ServicioTickets.listarTicketsSinAsignar();
     _futuroDeMisCasos = ServicioTickets.listarTicketsAsignadosAMi();
+  }
+
+  @override
+  void dispose() {
+    _controladorSinAsignar.dispose();
+    _controladorMisCasos.dispose();
+    super.dispose();
   }
 
   void _recargarListas() {
@@ -120,6 +131,7 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
             children: [
               _construirLista(
                 futuro: _futuroDeLosSinAsignar,
+                controlador: _controladorSinAsignar,
                 tituloSiEstaVacia: 'No hay solicitudes sin asignar.',
                 detalleSiEstaVacia:
                     'Cuando alguien cree una solicitud, aparecerá aquí.',
@@ -127,6 +139,7 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
               ),
               _construirLista(
                 futuro: _futuroDeMisCasos,
+                controlador: _controladorMisCasos,
                 tituloSiEstaVacia: 'Aún no tienes casos asignados.',
                 detalleSiEstaVacia:
                     'Toma una solicitud desde la pestaña "Sin asignar".',
@@ -141,6 +154,7 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
 
   Widget _construirLista({
     required Future<List<Ticket>> futuro,
+    required ControladorDeLista controlador,
     required String tituloSiEstaVacia,
     required String detalleSiEstaVacia,
     required bool conBotonParaTomar,
@@ -165,58 +179,32 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
           );
         }
 
-        final tickets = instantanea.data ?? [];
-
-        if (tickets.isEmpty) {
-          return RefreshIndicator(
-            onRefresh: _actualizarDeslizando,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                EstadoVacio(
-                  icono: Icons.inbox_outlined,
-                  titulo: tituloSiEstaVacia,
-                  detalle: detalleSiEstaVacia,
+        return ListaPaginadaDeSolicitudes(
+          controlador: controlador,
+          tickets: instantanea.data ?? [],
+          alActualizar: _actualizarDeslizando,
+          tituloSiNoHay: tituloSiEstaVacia,
+          detalleSiNoHay: detalleSiEstaVacia,
+          // En "Sin asignar" todas son pendientes: el filtro de estado sobra.
+          mostrarFiltroDeEstado: !conBotonParaTomar,
+          constructorDeTarjeta: (ticket) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TarjetaTicket(
+                ticket: ticket,
+                alTocar: () => _abrirDetalle(ticket),
+              ),
+              if (conBotonParaTomar) ...[
+                const SizedBox(height: 8),
+                BotonPrincipal(
+                  texto: 'Tomar solicitud',
+                  estaCargando: _idDeLaSolicitudQueSeEstaTomando == ticket.id,
+                  alPresionar: _idDeLaSolicitudQueSeEstaTomando == null
+                      ? () => _tomarSolicitudDesdeLaLista(ticket)
+                      : null,
                 ),
               ],
-            ),
-          );
-        }
-
-        return RefreshIndicator(
-          onRefresh: _actualizarDeslizando,
-          child: ListView.separated(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            itemCount: tickets.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 16),
-            itemBuilder: (_, posicion) {
-              final ticket = tickets[posicion];
-
-              return EntradaEscalonada(
-                posicion: posicion,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TarjetaTicket(
-                      ticket: ticket,
-                      alTocar: () => _abrirDetalle(ticket),
-                    ),
-                    if (conBotonParaTomar) ...[
-                      const SizedBox(height: 8),
-                      BotonPrincipal(
-                        texto: 'Tomar solicitud',
-                        estaCargando:
-                            _idDeLaSolicitudQueSeEstaTomando == ticket.id,
-                        alPresionar: _idDeLaSolicitudQueSeEstaTomando == null
-                            ? () => _tomarSolicitudDesdeLaLista(ticket)
-                            : null,
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            },
+            ],
           ),
         );
       },

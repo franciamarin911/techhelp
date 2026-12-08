@@ -108,6 +108,7 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
       // La solicitud ya existe. Ahora se suben las fotos, una por una.
       // Si alguna falla, la solicitud igual queda creada.
       var fotosQueFallaron = 0;
+      ServicioFotos.ultimoError = null;
       for (var posicion = 0; posicion < _fotos.length; posicion++) {
         if (!mounted) return;
         setState(() {
@@ -120,8 +121,9 @@ class _EstadoPantallaNuevoTicket extends State<PantallaNuevoTicket> {
             idDelTicket: idDeLaSolicitud,
             imagen: _fotos[posicion],
           );
-        } on ErrorFotos {
+        } on ErrorFotos catch (error) {
           fotosQueFallaron++;
+          ServicioFotos.ultimoError = error.mensaje;
         }
       }
 

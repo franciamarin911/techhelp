@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:techhelp/app.dart';
 import 'package:techhelp/config/configuracion_supabase.dart';
 import 'package:techhelp/services/controlador_tema.dart';
+import 'package:techhelp/services/servicio_autenticacion.dart';
 
 Future<void> main() async {
   // Necesario antes de usar plugins o código asíncrono al arrancar.

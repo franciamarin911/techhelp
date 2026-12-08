@@ -12,6 +12,9 @@ import 'package:techhelp/utils/textos_ticket.dart';
 import 'package:techhelp/widgets/boton_tema.dart';
 import 'package:techhelp/widgets/etiqueta_estado.dart';
 import 'package:techhelp/widgets/marco_responsivo.dart';
+import 'package:techhelp/utils/filtro_solicitudes.dart';
+import 'package:techhelp/widgets/barra_de_filtros.dart';
+import 'package:techhelp/widgets/paginador.dart';
 
 class PantallaAdministradorAdaptable extends StatefulWidget {
   final PerfilUsuario perfil;
@@ -117,14 +120,19 @@ class _TablaDeSolicitudes extends StatefulWidget {
 
 class _EstadoTablaDeSolicitudes extends State<_TablaDeSolicitudes> {
   late Future<List<Ticket>> _futuroDeLosTickets;
-  String _busqueda = '';
-  String _estado = 'todos';
+  final ControladorDeLista _controladorDeLista = ControladorDeLista();
   bool _mostrarEliminadas = false;
 
   @override
   void initState() {
     super.initState();
     _futuroDeLosTickets = ServicioTickets.listarTodosLosTickets();
+  }
+
+  @override
+  void dispose() {
+    _controladorDeLista.dispose();
+    super.dispose();
   }
 
   void _recargar() {
@@ -194,117 +202,119 @@ class _EstadoTablaDeSolicitudes extends State<_TablaDeSolicitudes> {
 
   Widget _construirContenido(List<Ticket> todos) {
     final vigentes = todos.where((t) => !t.estaEliminado).toList();
-    final visibles = (_mostrarEliminadas ? todos : vigentes).where((t) {
-      final coincideElEstado = _estado == 'todos' || t.estado == _estado;
-      final coincideElTitulo =
-          t.titulo.toLowerCase().contains(_busqueda.toLowerCase());
-      return coincideElEstado && coincideElTitulo;
-    }).toList();
+    final base = _mostrarEliminadas ? todos : vigentes;
 
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
+    return ListenableBuilder(
+      listenable: _controladorDeLista,
+      builder: (contexto, _) {
+        const tamano = FiltroSolicitudes.tamanoDePagina;
+        final filtrados = _controladorDeLista.filtro.aplicar(base);
+        final totalDePaginas =
+            filtrados.isEmpty ? 1 : (filtrados.length + tamano - 1) ~/ tamano;
+        final pagina = _controladorDeLista.pagina >= totalDePaginas
+            ? totalDePaginas - 1
+            : _controladorDeLista.pagina;
+        final inicio = pagina * tamano;
+        final fin = inicio + tamano > filtrados.length
+            ? filtrados.length
+            : inicio + tamano;
+        final visibles = filtrados.sublist(inicio, fin);
+
+        return ListView(
+          key: ValueKey('pagina-${_controladorDeLista.saltos}'),
+          padding: const EdgeInsets.all(24),
           children: [
-            Chip(label: Text('Total: ${vigentes.length}')),
-            for (final estado in TextosTicket.estadosVisibles.entries)
-              Chip(
-                label: Text(
-                  '${estado.value}: '
-                  '${vigentes.where((t) => t.estado == estado.key).length}',
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        Wrap(
-          spacing: 16,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: 280,
-              child: TextFormField(
-                initialValue: _busqueda,
-                decoration: const InputDecoration(
-                  labelText: 'Buscar por título',
-                  prefixIcon: Icon(Icons.search),
-                ),
-                onChanged: (valor) => setState(() => _busqueda = valor),
-              ),
-            ),
-            SizedBox(
-              width: 200,
-              child: DropdownButtonFormField<String>(
-                initialValue: _estado,
-                decoration: const InputDecoration(labelText: 'Estado'),
-                items: [
-                  const DropdownMenuItem(value: 'todos', child: Text('Todos')),
-                  for (final estado in TextosTicket.estadosVisibles.entries)
-                    DropdownMenuItem(
-                      value: estado.key,
-                      child: Text(estado.value),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                Chip(label: Text('Total: ${vigentes.length}')),
+                for (final estado in TextosTicket.estadosVisibles.entries)
+                  Chip(
+                    label: Text(
+                      '${estado.value}: '
+                      '${vigentes.where((t) => t.estado == estado.key).length}',
                     ),
-                ],
-                onChanged: (valor) =>
-                    setState(() => _estado = valor ?? 'todos'),
-              ),
-            ),
-            FilterChip(
-              label: const Text('Mostrar eliminadas'),
-              selected: _mostrarEliminadas,
-              onSelected: (valor) =>
-                  setState(() => _mostrarEliminadas = valor),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        if (visibles.isEmpty)
-          const Text('No hay solicitudes para mostrar.')
-        else
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              showCheckboxColumn: false,
-              columns: const [
-                DataColumn(label: Text('Título')),
-                DataColumn(label: Text('Categoría')),
-                DataColumn(label: Text('Prioridad')),
-                DataColumn(label: Text('Ubicación')),
-                DataColumn(label: Text('Estado')),
-                DataColumn(label: Text('Creada')),
-              ],
-              rows: [
-                for (final ticket in visibles)
-                  DataRow(
-                    onSelectChanged: (_) => _abrirDetalle(ticket),
-                    cells: [
-                      DataCell(
-                        Text(
-                          ticket.estaEliminado
-                              ? '${ticket.titulo} (eliminada)'
-                              : ticket.titulo,
-                        ),
-                      ),
-                      DataCell(
-                        Text(TextosTicket.categoria(ticket.categoria)),
-                      ),
-                      DataCell(
-                        Text(TextosTicket.prioridad(ticket.prioridad)),
-                      ),
-                      DataCell(Text(ticket.ubicacion)),
-                      DataCell(EtiquetaEstado(estado: ticket.estado)),
-                      DataCell(
-                        Text(FormatoFechas.fechaYHora(ticket.creadoEn)),
-                      ),
-                    ],
                   ),
               ],
             ),
-          ),
-      ],
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: BarraDeFiltros(
+                  filtro: _controladorDeLista.filtro,
+                  alCambiar: _controladorDeLista.cambiarFiltro,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(
+                label: const Text('Mostrar eliminadas'),
+                selected: _mostrarEliminadas,
+                onSelected: (valor) =>
+                    setState(() => _mostrarEliminadas = valor),
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (base.isEmpty)
+              const Text('Aún no hay solicitudes en el sistema.')
+            else if (filtrados.isEmpty)
+              const Text('Ninguna solicitud coincide con los filtros.')
+            else
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  showCheckboxColumn: false,
+                  columns: const [
+                    DataColumn(label: Text('Título')),
+                    DataColumn(label: Text('Categoría')),
+                    DataColumn(label: Text('Prioridad')),
+                    DataColumn(label: Text('Ubicación')),
+                    DataColumn(label: Text('Estado')),
+                    DataColumn(label: Text('Creada')),
+                  ],
+                  rows: [
+                    for (final ticket in visibles)
+                      DataRow(
+                        onSelectChanged: (_) => _abrirDetalle(ticket),
+                        cells: [
+                          DataCell(
+                            Text(
+                              ticket.estaEliminado
+                                  ? '${ticket.titulo} (eliminada)'
+                                  : ticket.titulo,
+                            ),
+                          ),
+                          DataCell(
+                            Text(TextosTicket.categoria(ticket.categoria)),
+                          ),
+                          DataCell(
+                            Text(TextosTicket.prioridad(ticket.prioridad)),
+                          ),
+                          DataCell(Text(ticket.ubicacion)),
+                          DataCell(EtiquetaEstado(estado: ticket.estado)),
+                          DataCell(
+                            Text(FormatoFechas.fechaYHora(ticket.creadoEn)),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 12),
+            Paginador(
+              paginaActual: pagina,
+              totalDeElementos: filtrados.length,
+              tamanoDePagina: tamano,
+              alCambiarPagina: _controladorDeLista.irAPagina,
+            ),
+          ],
+        );
+      },
     );
   }
 }

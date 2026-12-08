@@ -3,16 +3,16 @@ import 'package:techhelp/models/perfil_usuario.dart';
 import 'package:techhelp/models/ticket.dart';
 import 'package:techhelp/screens/pantalla_detalle_ticket.dart';
 import 'package:techhelp/screens/pantalla_nuevo_ticket.dart';
+import 'package:techhelp/services/servicio_fotos.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
-import 'package:techhelp/utils/constantes_app.dart';
+import 'package:techhelp/utils/filtro_solicitudes.dart';
 import 'package:techhelp/utils/navegacion.dart';
 import 'package:techhelp/utils/tema_app.dart';
 import 'package:techhelp/widgets/boton_principal.dart';
 import 'package:techhelp/widgets/boton_tema.dart';
-import 'package:techhelp/widgets/controles_seleccion.dart';
-import 'package:techhelp/widgets/entrada_escalonada.dart';
 import 'package:techhelp/widgets/esqueletos.dart';
 import 'package:techhelp/widgets/estados_de_pantalla.dart';
+import 'package:techhelp/widgets/lista_paginada_de_solicitudes.dart';
 import 'package:techhelp/widgets/tarjeta_ticket.dart';
 
 class PantallaInicioSolicitante extends StatefulWidget {
@@ -27,23 +27,19 @@ class PantallaInicioSolicitante extends StatefulWidget {
 
 class _EstadoPantallaInicioSolicitante
     extends State<PantallaInicioSolicitante> {
-  static const String _filtroTodas = 'todas';
-  static const String _filtroActivas = 'activas';
-  static const String _filtroResueltas = 'resueltas';
-
-  static const Map<String, String> _opcionesDeFiltro = {
-    _filtroTodas: 'Todas',
-    _filtroActivas: 'Activas',
-    _filtroResueltas: 'Resueltas',
-  };
-
   late Future<List<Ticket>> _futuroDeLosTickets;
-  String _filtroElegido = _filtroTodas;
+  final ControladorDeLista _controladorDeLista = ControladorDeLista();
 
   @override
   void initState() {
     super.initState();
     _futuroDeLosTickets = ServicioTickets.listarMisTickets();
+  }
+
+  @override
+  void dispose() {
+    _controladorDeLista.dispose();
+    super.dispose();
   }
 
   void _recargarLaLista() {
@@ -62,25 +58,6 @@ class _EstadoPantallaInicioSolicitante
     }
   }
 
-  List<Ticket> _aplicarFiltro(List<Ticket> todosLosTickets) {
-    switch (_filtroElegido) {
-      case _filtroActivas:
-        return todosLosTickets
-            .where(
-              (ticket) =>
-                  ticket.estado != EstadosTicket.resuelto &&
-                  ticket.estado != EstadosTicket.cancelado,
-            )
-            .toList();
-      case _filtroResueltas:
-        return todosLosTickets
-            .where((ticket) => ticket.estado == EstadosTicket.resuelto)
-            .toList();
-      default:
-        return todosLosTickets;
-    }
-  }
-
   Future<void> _abrirDetalle(Ticket ticket) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -96,22 +73,25 @@ class _EstadoPantallaInicioSolicitante
   }
 
   Future<void> _abrirFormularioDeNuevaSolicitud() async {
-    final fotosQueFallaron = await Navigator.of(
-      context,
-    ).push<int>(MaterialPageRoute(builder: (_) => const PantallaNuevoTicket()));
+    final fotosQueFallaron = await Navigator.of(context).push<int>(
+      MaterialPageRoute(builder: (_) => const PantallaNuevoTicket()),
+    );
 
     // null = la persona canceló y no se creó nada.
     if (fotosQueFallaron == null || !mounted) return;
 
     _recargarLaLista();
 
+    final motivo = ServicioFotos.ultimoError;
     final mensaje = fotosQueFallaron == 0
         ? 'Solicitud enviada correctamente.'
         : 'Solicitud enviada, pero $fotosQueFallaron foto(s) no se pudieron '
-              'subir. Puedes agregarlas desde el detalle.';
+            'subir.${motivo == null ? '' : ' $motivo'} '
+            'Puedes agregarlas desde el detalle.';
 
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(mensaje)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(mensaje)),
+    );
   }
 
   @override
@@ -137,27 +117,6 @@ class _EstadoPantallaInicioSolicitante
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Hola, ${widget.perfil.nombreCompleto}',
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: context.coloresTechhelp.textoSecundario,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  SelectorSegmentado<String>(
-                    opciones: _opcionesDeFiltro,
-                    valorElegido: _filtroElegido,
-                    alElegir: (valor) => setState(() => _filtroElegido = valor),
-                  ),
-                ],
-              ),
-            ),
             Expanded(child: _construirContenidoDeLaLista()),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
@@ -191,45 +150,22 @@ class _EstadoPantallaInicioSolicitante
           );
         }
 
-        final todosLosTickets = instantanea.data ?? [];
-        final ticketsVisibles = _aplicarFiltro(todosLosTickets);
-
-        if (ticketsVisibles.isEmpty) {
-          final noTieneNinguna = todosLosTickets.isEmpty;
-
-          return RefreshIndicator(
-            onRefresh: _actualizarDeslizando,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                EstadoVacio(
-                  icono: Icons.inbox_outlined,
-                  titulo: noTieneNinguna
-                      ? 'Aún no tienes solicitudes.'
-                      : 'No hay solicitudes en este filtro.',
-                  detalle: noTieneNinguna
-                      ? 'Toca "Nueva solicitud" para pedir ayuda técnica.'
-                      : 'Prueba con otra opción.',
-                ),
-              ],
+        return ListaPaginadaDeSolicitudes(
+          controlador: _controladorDeLista,
+          tickets: instantanea.data ?? [],
+          alActualizar: _actualizarDeslizando,
+          tituloSiNoHay: 'Aún no tienes solicitudes.',
+          detalleSiNoHay: 'Toca "Nueva solicitud" para pedir ayuda técnica.',
+          encabezado: Text(
+            'Hola, ${widget.perfil.nombreCompleto}',
+            style: TextStyle(
+              fontSize: 15,
+              color: context.coloresTechhelp.textoSecundario,
             ),
-          );
-        }
-
-        return RefreshIndicator(
-          onRefresh: _actualizarDeslizando,
-          child: ListView.separated(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: ticketsVisibles.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (_, posicion) => EntradaEscalonada(
-              posicion: posicion,
-              child: TarjetaTicket(
-                ticket: ticketsVisibles[posicion],
-                alTocar: () => _abrirDetalle(ticketsVisibles[posicion]),
-              ),
-            ),
+          ),
+          constructorDeTarjeta: (ticket) => TarjetaTicket(
+            ticket: ticket,
+            alTocar: () => _abrirDetalle(ticket),
           ),
         );
       },

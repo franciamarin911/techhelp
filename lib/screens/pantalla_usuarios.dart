@@ -11,6 +11,7 @@ import 'package:techhelp/widgets/entrada_escalonada.dart';
 import 'package:techhelp/widgets/esqueletos.dart';
 import 'package:techhelp/widgets/estados_de_pantalla.dart';
 import 'package:techhelp/widgets/presionable.dart';
+import 'package:techhelp/widgets/paginador.dart';
 
 /// Lista y gestión de usuarios. Solo se abre desde el panel del administrador.
 class PantallaUsuarios extends StatefulWidget {
@@ -38,7 +39,11 @@ class _EstadoPantallaUsuarios extends State<PantallaUsuarios> {
   };
 
   late Future<List<PerfilUsuario>> _futuroDeLosUsuarios;
+  static const int _usuariosPorPagina = 10;
+
   String _filtroElegido = _filtroTodos;
+  String _busqueda = '';
+  int _pagina = 0;
   bool _estaOcupado = false;
 
   @override
@@ -63,14 +68,22 @@ class _EstadoPantallaUsuarios extends State<PantallaUsuarios> {
   }
 
   void _mostrarMensaje(String mensaje) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensaje)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   List<PerfilUsuario> _aplicarFiltro(List<PerfilUsuario> todos) {
-    if (_filtroElegido == _filtroTodos) return todos;
-    return todos.where((usuario) => usuario.rol == _filtroElegido).toList();
+    final texto = _busqueda.trim().toLowerCase();
+
+    return todos.where((usuario) {
+      final coincideElRol =
+          _filtroElegido == _filtroTodos || usuario.rol == _filtroElegido;
+      final coincideElTexto =
+          texto.isEmpty ||
+          usuario.nombreCompleto.toLowerCase().contains(texto) ||
+          usuario.correo.toLowerCase().contains(texto);
+      return coincideElRol && coincideElTexto;
+    }).toList();
   }
 
   Future<void> _abrirFormularioDeNuevoTecnico() async {
@@ -217,12 +230,14 @@ class _EstadoPantallaUsuarios extends State<PantallaUsuarios> {
       context: context,
       builder: (contextoDelDialogo) => AlertDialog(
         title: Text(
-          vaADesactivar ? '¿Desactivar esta cuenta?' : '¿Reactivar esta cuenta?',
+          vaADesactivar
+              ? '¿Desactivar esta cuenta?'
+              : '¿Reactivar esta cuenta?',
         ),
         content: Text(
           vaADesactivar
               ? '${usuario.nombreCompleto} no podrá iniciar sesión hasta que '
-                  'la reactives. Sus solicitudes se conservan.'
+                    'la reactives. Sus solicitudes se conservan.'
               : '${usuario.nombreCompleto} podrá volver a iniciar sesión.',
         ),
         actions: [
@@ -275,10 +290,28 @@ class _EstadoPantallaUsuarios extends State<PantallaUsuarios> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: SelectorSegmentado<String>(
-                opciones: _opcionesDeFiltro,
-                valorElegido: _filtroElegido,
-                alElegir: (valor) => setState(() => _filtroElegido = valor),
+              child: Column(
+                children: [
+                  TextField(
+                    decoration: const InputDecoration(
+                      hintText: 'Buscar por nombre o correo',
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                    onChanged: (valor) => setState(() {
+                      _busqueda = valor;
+                      _pagina = 0;
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  SelectorSegmentado<String>(
+                    opciones: _opcionesDeFiltro,
+                    valorElegido: _filtroElegido,
+                    alElegir: (valor) => setState(() {
+                      _filtroElegido = valor;
+                      _pagina = 0;
+                    }),
+                  ),
+                ],
               ),
             ),
             Expanded(child: _construirLista()),
@@ -287,8 +320,9 @@ class _EstadoPantallaUsuarios extends State<PantallaUsuarios> {
               child: BotonPrincipal(
                 texto: 'Crear cuenta de técnico',
                 icono: Icons.person_add_alt_1_outlined,
-                alPresionar:
-                    _estaOcupado ? null : _abrirFormularioDeNuevoTecnico,
+                alPresionar: _estaOcupado
+                    ? null
+                    : _abrirFormularioDeNuevoTecnico,
               ),
             ),
           ],
@@ -315,7 +349,18 @@ class _EstadoPantallaUsuarios extends State<PantallaUsuarios> {
           );
         }
 
-        final usuarios = _aplicarFiltro(instantanea.data ?? []);
+        final filtrados = _aplicarFiltro(instantanea.data ?? []);
+        final totalDePaginas = filtrados.isEmpty
+            ? 1
+            : (filtrados.length + _usuariosPorPagina - 1) ~/ _usuariosPorPagina;
+        final paginaSegura = _pagina >= totalDePaginas
+            ? totalDePaginas - 1
+            : _pagina;
+        final inicio = paginaSegura * _usuariosPorPagina;
+        final fin = inicio + _usuariosPorPagina > filtrados.length
+            ? filtrados.length
+            : inicio + _usuariosPorPagina;
+        final usuarios = filtrados.sublist(inicio, fin);
 
         if (usuarios.isEmpty) {
           return RefreshIndicator(
@@ -337,12 +382,22 @@ class _EstadoPantallaUsuarios extends State<PantallaUsuarios> {
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: usuarios.length,
+            itemCount: usuarios.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (_, posicion) => EntradaEscalonada(
-              posicion: posicion,
-              child: _construirTarjetaDeUsuario(usuarios[posicion]),
-            ),
+            itemBuilder: (_, posicion) {
+              if (posicion == usuarios.length) {
+                return Paginador(
+                  paginaActual: paginaSegura,
+                  totalDeElementos: filtrados.length,
+                  tamanoDePagina: _usuariosPorPagina,
+                  alCambiarPagina: (pagina) => setState(() => _pagina = pagina),
+                );
+              }
+              return EntradaEscalonada(
+                posicion: posicion,
+                child: _construirTarjetaDeUsuario(usuarios[posicion]),
+              );
+            },
           ),
         );
       },
@@ -353,8 +408,9 @@ class _EstadoPantallaUsuarios extends State<PantallaUsuarios> {
     final colores = context.coloresTechhelp;
     final esAdministrador = usuario.rol == Roles.administrador;
     final esUnoMismo = usuario.id == widget.perfilDelAdministrador.id;
-    final colorDeLaInsignia =
-        usuario.activo ? colores.resuelto : colores.cancelado;
+    final colorDeLaInsignia = usuario.activo
+        ? colores.resuelto
+        : colores.cancelado;
 
     return Presionable(
       activo: !esAdministrador,
@@ -461,8 +517,9 @@ class _DialogoDeCampo extends StatefulWidget {
 
 class _EstadoDialogoDeCampo extends State<_DialogoDeCampo> {
   final _claveDelFormulario = GlobalKey<FormState>();
-  late final TextEditingController _controlador =
-      TextEditingController(text: widget.textoInicial);
+  late final TextEditingController _controlador = TextEditingController(
+    text: widget.textoInicial,
+  );
 
   bool _ocultarTexto = true;
 
@@ -498,14 +555,16 @@ class _EstadoDialogoDeCampo extends State<_DialogoDeCampo> {
             helperText: widget.textoDeAyuda,
             suffixIcon: widget.esContrasena
                 ? IconButton(
-                    tooltip:
-                        _ocultarTexto ? 'Mostrar contraseña' : 'Ocultar contraseña',
+                    tooltip: _ocultarTexto
+                        ? 'Mostrar contraseña'
+                        : 'Ocultar contraseña',
                     icon: Icon(
                       _ocultarTexto
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
                     ),
-                    onPressed: () => setState(() => _ocultarTexto = !_ocultarTexto),
+                    onPressed: () =>
+                        setState(() => _ocultarTexto = !_ocultarTexto),
                   )
                 : null,
           ),
