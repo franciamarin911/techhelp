@@ -6,15 +6,20 @@ import 'package:techhelp/screens/pantalla_detalle_ticket.dart';
 import 'package:techhelp/screens/pantalla_panel_administrador.dart';
 import 'package:techhelp/screens/pantalla_usuarios.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
+import 'package:techhelp/utils/filtro_solicitudes.dart';
 import 'package:techhelp/utils/formato_fechas.dart';
 import 'package:techhelp/utils/navegacion.dart';
+import 'package:techhelp/utils/tema_app.dart';
 import 'package:techhelp/utils/textos_ticket.dart';
+import 'package:techhelp/widgets/barra_de_filtros.dart';
 import 'package:techhelp/widgets/boton_tema.dart';
+import 'package:techhelp/widgets/controles_seleccion.dart';
+import 'package:techhelp/widgets/etiqueta_eliminada.dart';
 import 'package:techhelp/widgets/etiqueta_estado.dart';
 import 'package:techhelp/widgets/marco_responsivo.dart';
-import 'package:techhelp/utils/filtro_solicitudes.dart';
-import 'package:techhelp/widgets/barra_de_filtros.dart';
 import 'package:techhelp/widgets/paginador.dart';
+import 'package:techhelp/widgets/panel_cristal.dart';
+import 'package:techhelp/widgets/tarjeta_conteo.dart';
 
 class PantallaAdministradorAdaptable extends StatefulWidget {
   final PerfilUsuario perfil;
@@ -82,9 +87,13 @@ class _EstadoPantallaAdministradorAdaptable
               children: [
                 const SizedBox(height: 16),
                 const BotonTema(),
+                const SizedBox(height: 8),
                 IconButton(
                   tooltip: 'Cerrar sesión',
-                  icon: const Icon(Icons.logout),
+                  icon: Icon(
+                    Icons.logout,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                   onPressed: () => cerrarSesionYVolverAlLogin(context),
                 ),
               ],
@@ -121,7 +130,7 @@ class _TablaDeSolicitudes extends StatefulWidget {
 class _EstadoTablaDeSolicitudes extends State<_TablaDeSolicitudes> {
   late Future<List<Ticket>> _futuroDeLosTickets;
   final ControladorDeLista _controladorDeLista = ControladorDeLista();
-  bool _mostrarEliminadas = false;
+  bool _verEliminadas = false;
 
   @override
   void initState() {
@@ -201,8 +210,13 @@ class _EstadoTablaDeSolicitudes extends State<_TablaDeSolicitudes> {
   }
 
   Widget _construirContenido(List<Ticket> todos) {
+    final colores = context.coloresTechhelp;
     final vigentes = todos.where((t) => !t.estaEliminado).toList();
-    final base = _mostrarEliminadas ? todos : vigentes;
+    final eliminadas = todos.where((t) => t.estaEliminado).toList();
+    final base = _verEliminadas ? eliminadas : vigentes;
+
+    int contar(String estado) =>
+        vigentes.where((t) => t.estado == estado).length;
 
     return ListenableBuilder(
       listenable: _controladorDeLista,
@@ -224,85 +238,172 @@ class _EstadoTablaDeSolicitudes extends State<_TablaDeSolicitudes> {
           key: ValueKey('pagina-${_controladorDeLista.saltos}'),
           padding: const EdgeInsets.all(24),
           children: [
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
+            Row(
               children: [
-                Chip(label: Text('Total: ${vigentes.length}')),
-                for (final estado in TextosTicket.estadosVisibles.entries)
-                  Chip(
-                    label: Text(
-                      '${estado.value}: '
-                      '${vigentes.where((t) => t.estado == estado.key).length}',
-                    ),
+                Expanded(
+                  child: TarjetaConteo(
+                    titulo: 'Total',
+                    cantidad: vigentes.length,
+                    colorDelNumero: Theme.of(context).colorScheme.primary,
                   ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TarjetaConteo(
+                    titulo: 'Pendientes',
+                    cantidad: contar('pendiente'),
+                    colorDelNumero: colores.pendiente.texto,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TarjetaConteo(
+                    titulo: 'Asignados',
+                    cantidad: contar('asignado'),
+                    colorDelNumero: colores.asignado.texto,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TarjetaConteo(
+                    titulo: 'En proceso',
+                    cantidad: contar('en_proceso'),
+                    colorDelNumero: colores.enProceso.texto,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TarjetaConteo(
+                    titulo: 'Resueltos',
+                    cantidad: contar('resuelto'),
+                    colorDelNumero: colores.resuelto.texto,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 20),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: BarraDeFiltros(
-                  filtro: _controladorDeLista.filtro,
-                  alCambiar: _controladorDeLista.cambiarFiltro,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilterChip(
-                label: const Text('Mostrar eliminadas'),
-                selected: _mostrarEliminadas,
-                onSelected: (valor) =>
-                    setState(() => _mostrarEliminadas = valor),
+            PanelCristal(
+              conDesenfoque: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 380),
+                      child: SelectorSegmentado<bool>(
+                        opciones: {
+                          false: 'Vigentes (${vigentes.length})',
+                          true: 'Eliminadas (${eliminadas.length})',
+                        },
+                        valorElegido: _verEliminadas,
+                        alElegir: (valor) {
+                          setState(() => _verEliminadas = valor);
+                          _controladorDeLista.cambiarFiltro(
+                            _controladorDeLista.filtro,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  BarraDeFiltros(
+                    filtro: _controladorDeLista.filtro,
+                    alCambiar: _controladorDeLista.cambiarFiltro,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
             if (base.isEmpty)
-              const Text('Aún no hay solicitudes en el sistema.')
+              PanelCristal(
+                conDesenfoque: false,
+                child: Text(
+                  _verEliminadas
+                      ? 'No hay solicitudes eliminadas.'
+                      : 'Aún no hay solicitudes en el sistema.',
+                ),
+              )
             else if (filtrados.isEmpty)
-              const Text('Ninguna solicitud coincide con los filtros.')
+              const PanelCristal(
+                conDesenfoque: false,
+                child: Text('Ninguna solicitud coincide con los filtros.'),
+              )
             else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  showCheckboxColumn: false,
-                  columns: const [
-                    DataColumn(label: Text('Título')),
-                    DataColumn(label: Text('Categoría')),
-                    DataColumn(label: Text('Prioridad')),
-                    DataColumn(label: Text('Ubicación')),
-                    DataColumn(label: Text('Estado')),
-                    DataColumn(label: Text('Creada')),
-                  ],
-                  rows: [
-                    for (final ticket in visibles)
-                      DataRow(
-                        onSelectChanged: (_) => _abrirDetalle(ticket),
-                        cells: [
-                          DataCell(
-                            Text(
-                              ticket.estaEliminado
-                                  ? '${ticket.titulo} (eliminada)'
-                                  : ticket.titulo,
-                            ),
-                          ),
-                          DataCell(
-                            Text(TextosTicket.categoria(ticket.categoria)),
-                          ),
-                          DataCell(
-                            Text(TextosTicket.prioridad(ticket.prioridad)),
-                          ),
-                          DataCell(Text(ticket.ubicacion)),
-                          DataCell(EtiquetaEstado(estado: ticket.estado)),
-                          DataCell(
-                            Text(FormatoFechas.fechaYHora(ticket.creadoEn)),
-                          ),
-                        ],
+              PanelCristal(
+                conDesenfoque: false,
+                padding: EdgeInsets.zero,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: LayoutBuilder(
+                    builder: (contexto, restricciones) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: restricciones.maxWidth,
+                        ),
+                        child: DataTable(
+                          showCheckboxColumn: false,
+                          columnSpacing: 28,
+                          columns: const [
+                            DataColumn(label: Text('TÍTULO')),
+                            DataColumn(label: Text('CATEGORÍA')),
+                            DataColumn(label: Text('PRIORIDAD')),
+                            DataColumn(label: Text('UBICACIÓN')),
+                            DataColumn(label: Text('ESTADO')),
+                            DataColumn(label: Text('CREADA')),
+                          ],
+                          rows: [
+                            for (final ticket in visibles)
+                              DataRow(
+                                onSelectChanged: (_) => _abrirDetalle(ticket),
+                                cells: [
+                                  DataCell(
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 360,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              ticket.titulo,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          if (ticket.estaEliminado) ...[
+                                            const SizedBox(width: 8),
+                                            const EtiquetaEliminada(),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  DataCell(
+                                    Text(
+                                      TextosTicket.categoria(ticket.categoria),
+                                    ),
+                                  ),
+                                  DataCell(
+                                    Text(
+                                      TextosTicket.prioridad(ticket.prioridad),
+                                    ),
+                                  ),
+                                  DataCell(Text(ticket.ubicacion)),
+                                  DataCell(EtiquetaEstado(estado: ticket.estado)),
+                                  DataCell(
+                                    Text(
+                                      FormatoFechas.fechaYHora(ticket.creadoEn),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
             const SizedBox(height: 12),

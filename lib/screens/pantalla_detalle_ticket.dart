@@ -13,18 +13,19 @@ import 'package:techhelp/utils/constantes_app.dart';
 import 'package:techhelp/utils/formato_fechas.dart';
 import 'package:techhelp/utils/tema_app.dart';
 import 'package:techhelp/utils/textos_ticket.dart';
-import 'package:techhelp/widgets/boton_principal.dart';
+import 'package:techhelp/widgets/boton_de_accion.dart';
 import 'package:techhelp/widgets/boton_tema.dart';
 import 'package:techhelp/widgets/entrada_escalonada.dart';
 import 'package:techhelp/widgets/esqueletos.dart';
 import 'package:techhelp/widgets/estados_de_pantalla.dart';
+import 'package:techhelp/widgets/etiqueta_eliminada.dart';
 import 'package:techhelp/widgets/etiqueta_estado.dart';
 import 'package:techhelp/widgets/galeria_de_fotos.dart';
 import 'package:techhelp/widgets/linea_de_tiempo_ticket.dart';
-import 'package:techhelp/widgets/selector_de_fotos.dart';
 
 /// Detalle de una solicitud. Lo ven los tres roles; los botones de acción
 /// dependen del rol y del estado. La base de datos hace cumplir las reglas.
+/// Las fotos solo se miran aquí: se agregan o quitan desde "Editar".
 class PantallaDetalleTicket extends StatefulWidget {
   final String idDelTicket;
   final PerfilUsuario perfil;
@@ -48,7 +49,6 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
   bool _estaCargando = true;
   bool _estaActualizando = false;
-  bool _estaProcesandoFoto = false;
   String? _mensajeDeErrorDeCarga;
   String? _mensajeDeErrorDeAccion;
 
@@ -76,8 +76,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   void _revisarTemporizador() {
     final ticket = _ticket;
 
-    final aplica =
-        ticket != null &&
+    final aplica = ticket != null &&
         _esTecnico &&
         ticket.asignadoA == widget.perfil.id &&
         (ticket.estado == EstadosTicket.asignado ||
@@ -134,9 +133,8 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
       setState(() {
         _ticket = ticket;
         _nombreDelSolicitante = nombresPorId[ticket.creadoPor];
-        _nombreDelTecnico = ticket.asignadoA == null
-            ? null
-            : nombresPorId[ticket.asignadoA];
+        _nombreDelTecnico =
+            ticket.asignadoA == null ? null : nombresPorId[ticket.asignadoA];
         _fotos = fotos;
         _fallaronLasFotos = fallaronLasFotos;
         _estaCargando = false;
@@ -151,9 +149,27 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
     }
   }
 
+  /// Vuelve a pedir solo las fotos (después de editar).
+  Future<void> _recargarFotos() async {
+    final ticket = _ticket;
+    if (ticket == null) return;
+
+    try {
+      final fotos = await ServicioFotos.listarFotosDelTicket(ticket.id);
+      if (!mounted) return;
+      setState(() {
+        _fotos = fotos;
+        _fallaronLasFotos = false;
+      });
+    } on ErrorFotos {
+      // Se queda como estaba.
+    }
+  }
+
   void _mostrarMensaje(String mensaje) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(mensaje)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(mensaje)),
+    );
   }
 
   // ---------------------------------------------------------------
@@ -164,26 +180,33 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
     required String titulo,
     required String mensaje,
     required String textoDelBoton,
+    TipoDeAccion tipo = TipoDeAccion.principal,
   }) async {
     final respuesta = await showDialog<bool>(
       context: context,
-      builder: (contextoDelDialogo) => AlertDialog(
-        title: Text(titulo),
-        content: Text(mensaje),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(contextoDelDialogo).pop(false),
-            child: const Text('Volver'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(contextoDelDialogo).pop(true),
-            child: Text(
-              textoDelBoton,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+      builder: (contextoDelDialogo) {
+        final color = BotonDeAccion.colorDe(contextoDelDialogo, tipo);
+
+        return AlertDialog(
+          title: Text(titulo),
+          content: Text(mensaje),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(contextoDelDialogo).pop(false),
+              child: const Text('Volver'),
             ),
-          ),
-        ],
-      ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                backgroundColor: color,
+                foregroundColor: BotonDeAccion.textoSobre(color),
+              ),
+              onPressed: () => Navigator.of(contextoDelDialogo).pop(true),
+              child: Text(textoDelBoton),
+            ),
+          ],
+        );
+      },
     );
 
     return respuesta == true;
@@ -295,6 +318,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
         mensaje:
             'Después de esto ya no podrás cambiar el estado de esta solicitud.',
         textoDelBoton: 'Sí, resolver',
+        tipo: TipoDeAccion.exito,
       );
       if (!personaConfirmo || !mounted) return;
     }
@@ -311,10 +335,10 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   Future<void> _liberarSolicitud() async {
     final confirmo = await _confirmar(
       titulo: '¿Liberar esta solicitud?',
-      mensaje:
-          'Volverá a la lista de solicitudes sin asignar para que '
+      mensaje: 'Volverá a la lista de solicitudes sin asignar para que '
           'la tome otro técnico.',
       textoDelBoton: 'Sí, liberar',
+      tipo: TipoDeAccion.aviso,
     );
     if (!confirmo || !mounted) return;
 
@@ -329,6 +353,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
       titulo: '¿Cancelar esta solicitud?',
       mensaje: 'Quedará como "Cancelada" y ya no se atenderá.',
       textoDelBoton: 'Sí, cancelar',
+      tipo: TipoDeAccion.peligro,
     );
     if (!confirmo || !mounted) return;
 
@@ -339,14 +364,28 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   }
 
   Future<void> _editarSolicitud() async {
+    final ticket = _ticket!;
+
     final ticketActualizado = await Navigator.of(context).push<Ticket>(
-      MaterialPageRoute(builder: (_) => PantallaEditarTicket(ticket: _ticket!)),
+      MaterialPageRoute(
+        builder: (_) => PantallaEditarTicket(
+          ticket: ticket,
+          puedeAgregarFotos: _puedeCambiarFotos(ticket),
+          puedeQuitarFotos: _puedeQuitarFotos(ticket),
+        ),
+      ),
     );
 
-    if (ticketActualizado == null || !mounted) return;
+    if (!mounted) return;
 
-    setState(() => _ticket = ticketActualizado);
-    _mostrarMensaje('Solicitud actualizada.');
+    // Las fotos pudieron cambiar aunque no se guardaran los textos.
+    await _recargarFotos();
+    if (!mounted) return;
+
+    if (ticketActualizado != null) {
+      setState(() => _ticket = ticketActualizado);
+      _mostrarMensaje('Solicitud actualizada.');
+    }
   }
 
   // ---- Solo administrador ----
@@ -407,10 +446,10 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   Future<void> _eliminarSolicitud() async {
     final confirmo = await _confirmar(
       titulo: '¿Eliminar esta solicitud?',
-      mensaje:
-          'Dejará de verse para todos, excepto para el administrador. '
+      mensaje: 'Dejará de verse para todos, excepto para el administrador. '
           'Podrás restaurarla después.',
       textoDelBoton: 'Sí, eliminar',
+      tipo: TipoDeAccion.peligro,
     );
     if (!confirmo || !mounted) return;
 
@@ -428,7 +467,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   }
 
   // ---------------------------------------------------------------
-  // Fotos
+  // Permisos de fotos (se usan al abrir "Editar")
   // ---------------------------------------------------------------
 
   bool _puedeCambiarFotos(Ticket ticket) {
@@ -439,64 +478,8 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   }
 
   bool _puedeQuitarFotos(Ticket ticket) {
-    return _puedeCambiarFotos(ticket) || _esAdministrador;
-  }
-
-  Future<void> _agregarFoto() async {
-    final origen = await pedirOrigenDeFoto(context);
-    if (origen == null || !mounted) return;
-
-    try {
-      final imagen = await ServicioFotos.elegirImagen(origen);
-      if (imagen == null || !mounted) return;
-
-      setState(() => _estaProcesandoFoto = true);
-
-      await ServicioFotos.subirFoto(idDelTicket: _ticket!.id, imagen: imagen);
-
-      final fotos = await ServicioFotos.listarFotosDelTicket(_ticket!.id);
-
-      if (!mounted) return;
-
-      HapticFeedback.mediumImpact();
-      setState(() {
-        _fotos = fotos;
-        _estaProcesandoFoto = false;
-      });
-      _mostrarMensaje('Foto agregada.');
-    } on ErrorFotos catch (error) {
-      if (!mounted) return;
-      setState(() => _estaProcesandoFoto = false);
-      _mostrarMensaje(error.mensaje);
-    }
-  }
-
-  Future<void> _quitarFoto(FotoTicket foto) async {
-    final confirmo = await _confirmar(
-      titulo: '¿Quitar esta foto?',
-      mensaje: 'La foto se borrará de la solicitud.',
-      textoDelBoton: 'Sí, quitar',
-    );
-    if (!confirmo || !mounted) return;
-
-    setState(() => _estaProcesandoFoto = true);
-
-    try {
-      await ServicioFotos.eliminarFoto(foto.id);
-      final fotos = await ServicioFotos.listarFotosDelTicket(_ticket!.id);
-
-      if (!mounted) return;
-
-      setState(() {
-        _fotos = fotos;
-        _estaProcesandoFoto = false;
-      });
-      _mostrarMensaje('Foto quitada.');
-    } on ErrorFotos catch (error) {
-      if (!mounted) return;
-      setState(() => _estaProcesandoFoto = false);
-      _mostrarMensaje(error.mensaje);
-    }
+    return _puedeCambiarFotos(ticket) ||
+        (_esAdministrador && !ticket.estaEliminado);
   }
 
   // ---------------------------------------------------------------
@@ -504,8 +487,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   // ---------------------------------------------------------------
 
   List<PasoDeLinea> _construirPasosDelHistorial(Ticket ticket) {
-    final fechaDeCreacion =
-        '${_nombreDelSolicitante ?? 'Solicitante'} · '
+    final fechaDeCreacion = '${_nombreDelSolicitante ?? 'Solicitante'} · '
         '${FormatoFechas.fechaYHora(ticket.creadoEn)}';
 
     if (ticket.estado == EstadosTicket.cancelado) {
@@ -529,7 +511,11 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
         ticket.estado == EstadosTicket.enProceso || estaResuelto;
 
     return [
-      PasoDeLinea(titulo: 'Creada', detalle: fechaDeCreacion, completado: true),
+      PasoDeLinea(
+        titulo: 'Creada',
+        detalle: fechaDeCreacion,
+        completado: true,
+      ),
       PasoDeLinea(
         titulo: 'Aceptada por un técnico',
         detalle: tieneTecnico
@@ -550,7 +536,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
   @override
   Widget build(BuildContext context) {
-    final ocupado = _estaCargando || _estaActualizando || _estaProcesandoFoto;
+    final ocupado = _estaCargando || _estaActualizando;
 
     return Scaffold(
       appBar: AppBar(
@@ -591,31 +577,37 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
     if (_mensajeDeErrorDeCarga != null || ticket == null) {
       return EstadoDeError(
-        mensaje:
-            _mensajeDeErrorDeCarga ??
+        mensaje: _mensajeDeErrorDeCarga ??
             'No se pudo cargar la solicitud. Inténtalo de nuevo.',
         alReintentar: _cargarDatos,
       );
     }
 
     final colores = context.coloresTechhelp;
+    final colorDelError = Theme.of(context).colorScheme.error;
 
-    return ListView(
-      padding: const EdgeInsets.all(20),
+    final encabezado = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (ticket.estaEliminado) ...[
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: colores.cancelado.fondo,
+              color: colorDelError.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: colorDelError.withValues(alpha: 0.5)),
             ),
-            child: Text(
-              'Solicitud archivada. Solo visible para administración.',
-              style: TextStyle(
-                color: colores.cancelado.texto,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Row(
+              children: [
+                const EtiquetaEliminada(),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Solo visible para administración.',
+                    style: TextStyle(color: colores.textoSecundario),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
@@ -634,94 +626,147 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
                 ),
               ),
               const SizedBox(height: 10),
-              EtiquetaEstado(estado: ticket.estado),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  EtiquetaEstado(estado: ticket.estado),
+                  if (ticket.estaEliminado) const EtiquetaEliminada(),
+                ],
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
-        EntradaEscalonada(
-          posicion: 1,
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: _FilaDeDato(
-                etiqueta: 'Descripción',
-                valor: ticket.descripcion,
-                colorDeLaEtiqueta: colores.textoSecundario,
-              ),
-            ),
-          ),
-        ),
-        ..._construirTarjetaDeFotos(ticket),
-        const SizedBox(height: 12),
-        EntradaEscalonada(
-          posicion: 3,
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _FilaDeDato(
-                    etiqueta: 'Categoría',
-                    valor: TextosTicket.categoria(ticket.categoria),
-                    colorDeLaEtiqueta: colores.textoSecundario,
-                  ),
-                  _FilaDeDato(
-                    etiqueta: 'Prioridad',
-                    valor: TextosTicket.prioridad(ticket.prioridad),
-                    colorDeLaEtiqueta: colores.textoSecundario,
-                  ),
-                  _FilaDeDato(
-                    etiqueta: 'Ubicación',
-                    valor: ticket.ubicacion,
-                    colorDeLaEtiqueta: colores.textoSecundario,
-                    esLaUltima: true,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        EntradaEscalonada(
-          posicion: 4,
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Historial',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colores.textoSecundario,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  LineaDeTiempoTicket(
-                    pasos: _construirPasosDelHistorial(ticket),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        ..._construirAccionesDelSolicitante(ticket),
-        ..._construirAccionesDelTecnico(ticket),
-        ..._construirAccionesDelAdministrador(ticket),
       ],
+    );
+
+    final columnaIzquierda = <Widget>[
+      EntradaEscalonada(
+        posicion: 1,
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: _FilaDeDato(
+              etiqueta: 'Descripción',
+              valor: ticket.descripcion,
+              colorDeLaEtiqueta: colores.textoSecundario,
+              esLaUltima: true,
+            ),
+          ),
+        ),
+      ),
+      ..._construirTarjetaDeFotos(ticket),
+    ];
+
+    final columnaDerecha = <Widget>[
+      EntradaEscalonada(
+        posicion: 3,
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _FilaDeDato(
+                  etiqueta: 'Categoría',
+                  valor: TextosTicket.categoria(ticket.categoria),
+                  colorDeLaEtiqueta: colores.textoSecundario,
+                ),
+                _FilaDeDato(
+                  etiqueta: 'Prioridad',
+                  valor: TextosTicket.prioridad(ticket.prioridad),
+                  colorDeLaEtiqueta: colores.textoSecundario,
+                ),
+                _FilaDeDato(
+                  etiqueta: 'Ubicación',
+                  valor: ticket.ubicacion,
+                  colorDeLaEtiqueta: colores.textoSecundario,
+                  esLaUltima: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      EntradaEscalonada(
+        posicion: 4,
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'HISTORIAL',
+                  style: EstiloHud.etiqueta(colores.textoSecundario),
+                ),
+                const SizedBox(height: 12),
+                LineaDeTiempoTicket(
+                  pasos: _construirPasosDelHistorial(ticket),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      ..._construirAccionesDelSolicitante(ticket),
+      ..._construirAccionesDelTecnico(ticket),
+      ..._construirAccionesDelAdministrador(ticket),
+    ];
+
+    return LayoutBuilder(
+      builder: (contexto, restricciones) {
+        final dosPaneles = restricciones.maxWidth >= 700;
+
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            encabezado,
+            const SizedBox(height: 20),
+            if (dosPaneles)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: Column(children: columnaIzquierda)),
+                  const SizedBox(width: 16),
+                  Expanded(child: Column(children: columnaDerecha)),
+                ],
+              )
+            else ...[
+              ...columnaIzquierda,
+              const SizedBox(height: 12),
+              ...columnaDerecha,
+            ],
+          ],
+        );
+      },
     );
   }
 
-  /// Tarjeta de fotos: solo aparece si hay fotos o si se pueden agregar.
+  /// Tarjeta de fotos (solo para mirar). Aparece si hay fotos o si la
+  /// persona puede agregarlas desde "Editar".
   List<Widget> _construirTarjetaDeFotos(Ticket ticket) {
-    final puedeAgregar = _puedeCambiarFotos(ticket);
+    final podriaAgregar = _puedeCambiarFotos(ticket);
 
-    if (_fotos.isEmpty && !puedeAgregar && !_fallaronLasFotos) return [];
+    if (_fotos.isEmpty && !podriaAgregar && !_fallaronLasFotos) return [];
 
     final colores = context.coloresTechhelp;
+
+    Widget contenido;
+    if (_fallaronLasFotos) {
+      contenido = Text(
+        'No se pudieron cargar las fotos. Actualiza la pantalla.',
+        style: TextStyle(color: colores.textoSecundario),
+      );
+    } else if (_fotos.isEmpty) {
+      contenido = Text(
+        'Sin fotos. Puedes agregarlas desde "Editar solicitud".',
+        style: TextStyle(color: colores.textoSecundario),
+      );
+    } else {
+      contenido = CarruselDeFotos(fotos: _fotos);
+    }
 
     return [
       const SizedBox(height: 12),
@@ -731,31 +776,14 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Fotos (${_fotos.length}/${ServicioFotos.maximoDeFotos})',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colores.textoSecundario,
-                  ),
+                  'FOTOS (${_fotos.length}/${ServicioFotos.maximoDeFotos})',
+                  style: EstiloHud.etiqueta(colores.textoSecundario),
                 ),
                 const SizedBox(height: 12),
-                if (_fallaronLasFotos)
-                  Text(
-                    'No se pudieron cargar las fotos. Actualiza la pantalla.',
-                    style: TextStyle(color: colores.textoSecundario),
-                  )
-                else
-                  GaleriaDeFotos(
-                    fotos: _fotos,
-                    maximo: ServicioFotos.maximoDeFotos,
-                    puedeAgregar: puedeAgregar,
-                    puedeQuitar: _puedeQuitarFotos(ticket),
-                    estaOcupada: _estaProcesandoFoto,
-                    alAgregar: _agregarFoto,
-                    alQuitar: _quitarFoto,
-                  ),
+                contenido,
               ],
             ),
           ),
@@ -806,21 +834,31 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
     );
   }
 
-  /// Botón secundario (con espacio debajo) para las acciones de las tarjetas.
-  Widget _botonSecundario(String texto, VoidCallback? alPresionar) {
+  /// Botón de acción de color, con espacio arriba para separarlo del anterior.
+  Widget _boton({
+    required String texto,
+    required IconData icono,
+    required TipoDeAccion tipo,
+    required VoidCallback? alPresionar,
+    bool solido = false,
+    bool cargando = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: OutlinedButton(
-        onPressed: _estaActualizando ? null : alPresionar,
-        child: Text(texto),
+      child: BotonDeAccion(
+        texto: texto,
+        icono: icono,
+        tipo: tipo,
+        solido: solido,
+        estaCargando: cargando,
+        alPresionar: _estaActualizando ? null : alPresionar,
       ),
     );
   }
 
   // ---- Solicitante: editar y cancelar mientras esté pendiente ----
   List<Widget> _construirAccionesDelSolicitante(Ticket ticket) {
-    final puedeActuar =
-        _esSolicitante &&
+    final puedeActuar = _esSolicitante &&
         ticket.creadoPor == widget.perfil.id &&
         ticket.estado == EstadosTicket.pendiente &&
         !ticket.estaEliminado;
@@ -831,12 +869,19 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
       _tarjetaDeAcciones(
         titulo: 'Acciones',
         hijos: [
-          BotonPrincipal(
-            texto: 'Editar solicitud',
+          _boton(
+            texto: 'Editar solicitud y fotos',
             icono: Icons.edit_outlined,
-            alPresionar: _estaActualizando ? null : _editarSolicitud,
+            tipo: TipoDeAccion.principal,
+            solido: true,
+            alPresionar: _editarSolicitud,
           ),
-          _botonSecundario('Cancelar solicitud', _cancelarSolicitud),
+          _boton(
+            texto: 'Cancelar solicitud',
+            icono: Icons.cancel_outlined,
+            tipo: TipoDeAccion.peligro,
+            alPresionar: _cancelarSolicitud,
+          ),
         ],
       ),
     ];
@@ -856,19 +901,33 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
 
     if (!puedeTomarla && !puedeAvanzar && !puedeLiberar) return [];
 
+    final avanzaAResuelto = estadoSiguiente == EstadosTicket.resuelto;
+
     return [
       _tarjetaDeAcciones(
         titulo: 'Gestión del caso',
         hijos: [
-          if (puedeTomarla || puedeAvanzar)
-            BotonPrincipal(
-              texto: puedeTomarla
-                  ? 'Tomar esta solicitud'
-                  : TextosTicket.textoDelBotonParaAvanzarA(estadoSiguiente!),
-              estaCargando: _estaActualizando,
-              alPresionar: puedeTomarla
-                  ? _tomarSolicitud
-                  : () => _avanzarAlSiguienteEstado(estadoSiguiente!),
+          if (puedeTomarla)
+            _boton(
+              texto: 'Tomar esta solicitud',
+              icono: Icons.pan_tool_alt_outlined,
+              tipo: TipoDeAccion.exito,
+              solido: true,
+              cargando: _estaActualizando,
+              alPresionar: _tomarSolicitud,
+            )
+          else if (puedeAvanzar)
+            _boton(
+              texto: TextosTicket.textoDelBotonParaAvanzarA(estadoSiguiente),
+              icono: avanzaAResuelto
+                  ? Icons.check_circle_outline
+                  : Icons.play_arrow_rounded,
+              tipo: avanzaAResuelto
+                  ? TipoDeAccion.exito
+                  : TipoDeAccion.especial,
+              solido: true,
+              cargando: _estaActualizando,
+              alPresionar: () => _avanzarAlSiguienteEstado(estadoSiguiente),
             ),
           if (puedeLiberar) ...[
             const SizedBox(height: 12),
@@ -876,7 +935,12 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
               'Puedes liberarla durante ${_formatearTiempo(_tiempoRestante!)}.',
               style: TextStyle(color: context.coloresTechhelp.textoSecundario),
             ),
-            _botonSecundario('Liberar solicitud', _liberarSolicitud),
+            _boton(
+              texto: 'Liberar solicitud',
+              icono: Icons.undo_rounded,
+              tipo: TipoDeAccion.aviso,
+              alPresionar: _liberarSolicitud,
+            ),
           ],
         ],
       ),
@@ -887,8 +951,7 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
   List<Widget> _construirAccionesDelAdministrador(Ticket ticket) {
     if (!_esAdministrador) return [];
 
-    final esDeAtencion =
-        ticket.estado == EstadosTicket.pendiente ||
+    final esDeAtencion = ticket.estado == EstadosTicket.pendiente ||
         ticket.estado == EstadosTicket.asignado ||
         ticket.estado == EstadosTicket.enProceso;
 
@@ -897,27 +960,49 @@ class _EstadoPantallaDetalleTicket extends State<PantallaDetalleTicket> {
         titulo: 'Control del caso',
         hijos: [
           if (ticket.estaEliminado)
-            BotonPrincipal(
+            _boton(
               texto: 'Restaurar solicitud',
               icono: Icons.restore,
-              estaCargando: _estaActualizando,
+              tipo: TipoDeAccion.exito,
+              solido: true,
+              cargando: _estaActualizando,
               alPresionar: _restaurarSolicitud,
             )
           else ...[
-            BotonPrincipal(
-              texto: 'Editar datos',
+            _boton(
+              texto: 'Editar datos y fotos',
               icono: Icons.edit_outlined,
-              alPresionar: _estaActualizando ? null : _editarSolicitud,
+              tipo: TipoDeAccion.principal,
+              solido: true,
+              alPresionar: _editarSolicitud,
             ),
             if (esDeAtencion)
-              _botonSecundario(
-                'Asignar / reasignar técnico',
-                _reasignarSolicitud,
+              _boton(
+                texto: 'Asignar / reasignar técnico',
+                icono: Icons.person_add_alt_1_outlined,
+                tipo: TipoDeAccion.especial,
+                alPresionar: _reasignarSolicitud,
               ),
-            _botonSecundario('Cambiar estado', _cambiarEstadoComoAdministrador),
+            _boton(
+              texto: 'Cambiar estado',
+              icono: Icons.swap_horiz,
+              tipo: TipoDeAccion.aviso,
+              alPresionar: _cambiarEstadoComoAdministrador,
+            ),
             if (esDeAtencion)
-              _botonSecundario('Cancelar solicitud', _cancelarSolicitud),
-            _botonSecundario('Eliminar solicitud', _eliminarSolicitud),
+              _boton(
+                texto: 'Cancelar solicitud',
+                icono: Icons.cancel_outlined,
+                tipo: TipoDeAccion.peligro,
+                alPresionar: _cancelarSolicitud,
+              ),
+            _boton(
+              texto: 'Eliminar solicitud',
+              icono: Icons.delete_outline,
+              tipo: TipoDeAccion.peligro,
+              solido: true,
+              alPresionar: _eliminarSolicitud,
+            ),
           ],
         ],
       ),

@@ -29,14 +29,16 @@ class _EstadoAplicacionTechhelp extends State<AplicacionTechhelp> {
     _suscripcionDeRecuperacion = ServicioAutenticacion
         .cuandoSeAbreEnlaceDeRecuperacion
         .listen((_) {
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => _abrirPantallaDeNuevaContrasena());
-      WidgetsBinding.instance.ensureVisualUpdate();
-    });
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _abrirPantallaDeNuevaContrasena(),
+          );
+          WidgetsBinding.instance.ensureVisualUpdate();
+        });
 
     // En la web el aviso puede haber llegado antes de este punto.
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _revisarEnlaceAlIniciar());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _revisarEnlaceAlIniciar(),
+    );
   }
 
   @override
@@ -77,6 +79,7 @@ class _EstadoAplicacionTechhelp extends State<AplicacionTechhelp> {
           themeMode: controladorTema.modo,
           themeAnimationDuration: const Duration(milliseconds: 250),
           builder: (contexto, hijo) => MarcoResponsivo(child: hijo!),
+          navigatorObservers: [observadorDeRutas],
           home: const PantallaRaiz(),
         );
       },

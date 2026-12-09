@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:techhelp/services/catalogo_categorias.dart';
 import 'package:techhelp/utils/filtro_solicitudes.dart';
+import 'package:techhelp/utils/tema_app.dart';
 import 'package:techhelp/utils/textos_ticket.dart';
 
-/// Buscador, filtros y orden de una lista de solicitudes.
+/// Buscador, chips de estado y menús compactos de categoría, fecha y orden.
 class BarraDeFiltros extends StatefulWidget {
   final FiltroSolicitudes filtro;
   final ValueChanged<FiltroSolicitudes> alCambiar;
@@ -43,46 +45,19 @@ class _EstadoBarraDeFiltros extends State<BarraDeFiltros> {
     super.dispose();
   }
 
-  Widget _menu<T>({
-    required String etiqueta,
-    required T valor,
-    required Map<T, String> opciones,
-    required ValueChanged<T> alElegir,
-    required double ancho,
-  }) {
-    // Si la opción elegida ya no existe (por ejemplo una categoría borrada),
-    // se muestra la primera.
-    final valorSeguro = opciones.containsKey(valor) ? valor : opciones.keys.first;
-
-    return SizedBox(
-      width: ancho,
-      child: DropdownButtonFormField<T>(
-        key: ValueKey('$etiqueta-$valorSeguro'),
-        initialValue: valorSeguro,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: etiqueta),
-        items: [
-          for (final opcion in opciones.entries)
-            DropdownMenuItem<T>(
-              value: opcion.key,
-              child: Text(opcion.value, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        onChanged: (nuevo) {
-          if (nuevo != null) alElegir(nuevo);
-        },
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final filtro = widget.filtro;
+    final colores = context.coloresTechhelp;
+
+    final opcionesDeEstado = <String, String>{
+      FiltroSolicitudes.valorTodos: 'Todos',
+      ...TextosTicket.estadosVisibles,
+    };
 
     return LayoutBuilder(
       builder: (contexto, restricciones) {
         final esAncho = restricciones.maxWidth >= 640;
-        final anchoDeMenu = esAncho ? 200.0 : (restricciones.maxWidth - 12) / 2;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -91,7 +66,9 @@ class _EstadoBarraDeFiltros extends State<BarraDeFiltros> {
               controller: _controladorDeBusqueda,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Buscar por título, descripción o ubicación',
+                hintText: esAncho
+                    ? 'Buscar por título, descripción o ubicación'
+                    : 'Buscar solicitud',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: filtro.busqueda.isEmpty
                     ? null
@@ -107,69 +84,242 @@ class _EstadoBarraDeFiltros extends State<BarraDeFiltros> {
               onChanged: (valor) =>
                   widget.alCambiar(filtro.copiarCon(busqueda: valor)),
             ),
+            if (widget.mostrarEstado) ...[
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final opcion in opcionesDeEstado.entries) ...[
+                      _ChipDeEstado(
+                        texto: opcion.value,
+                        color: opcion.key == FiltroSolicitudes.valorTodos
+                            ? colores.acento
+                            : colores.paraEstado(opcion.key).texto,
+                        conPunto: opcion.key != FiltroSolicitudes.valorTodos,
+                        elegido: filtro.estado == opcion.key,
+                        alTocar: () =>
+                            widget.alCambiar(filtro.copiarCon(estado: opcion.key)),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Wrap(
-              spacing: 12,
-              runSpacing: 12,
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (widget.mostrarEstado)
-                  _menu<String>(
-                    etiqueta: 'Estado',
-                    valor: filtro.estado,
-                    opciones: {
-                      FiltroSolicitudes.valorTodos: 'Todos',
-                      ...TextosTicket.estadosVisibles,
-                    },
-                    alElegir: (valor) =>
-                        widget.alCambiar(filtro.copiarCon(estado: valor)),
-                    ancho: anchoDeMenu,
-                  ),
-                _menu<String>(
-                  etiqueta: 'Categoría',
+                _PildoraDeMenu<String>(
+                  icono: Icons.category_outlined,
+                  titulo: 'Categoría',
                   valor: filtro.categoria,
+                  valorPorDefecto: FiltroSolicitudes.valorTodos,
                   opciones: {
-                    FiltroSolicitudes.valorTodos: 'Todas',
+                    FiltroSolicitudes.valorTodos: 'Todas las categorías',
                     ...CatalogoCategorias.nombres,
                   },
                   alElegir: (valor) =>
                       widget.alCambiar(filtro.copiarCon(categoria: valor)),
-                  ancho: anchoDeMenu,
                 ),
-                _menu<RangoDeFechas>(
-                  etiqueta: 'Fecha',
+                _PildoraDeMenu<RangoDeFechas>(
+                  icono: Icons.event_outlined,
+                  titulo: 'Fecha',
                   valor: filtro.rango,
+                  valorPorDefecto: RangoDeFechas.todas,
                   opciones: FiltroSolicitudes.rangosVisibles,
                   alElegir: (valor) =>
                       widget.alCambiar(filtro.copiarCon(rango: valor)),
-                  ancho: anchoDeMenu,
                 ),
-                _menu<OrdenDeSolicitudes>(
-                  etiqueta: 'Orden',
+                _PildoraDeMenu<OrdenDeSolicitudes>(
+                  icono: Icons.swap_vert,
+                  titulo: 'Orden',
                   valor: filtro.orden,
+                  valorPorDefecto: OrdenDeSolicitudes.masRecientes,
+                  mostrarSiempreElValor: true,
                   opciones: FiltroSolicitudes.ordenesVisibles,
                   alElegir: (valor) =>
                       widget.alCambiar(filtro.copiarCon(orden: valor)),
-                  ancho: anchoDeMenu,
                 ),
+                if (filtro.hayFiltrosActivos)
+                  TextButton.icon(
+                    onPressed: () {
+                      _controladorDeBusqueda.clear();
+                      widget.alCambiar(
+                        const FiltroSolicitudes().copiarCon(orden: filtro.orden),
+                      );
+                    },
+                    icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+                    label: const Text('Quitar filtros'),
+                  ),
               ],
             ),
-            if (filtro.hayFiltrosActivos)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: TextButton.icon(
-                  onPressed: () {
-                    _controladorDeBusqueda.clear();
-                    widget.alCambiar(
-                      const FiltroSolicitudes().copiarCon(orden: filtro.orden),
-                    );
-                  },
-                  icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
-                  label: const Text('Quitar filtros'),
-                ),
-              ),
           ],
         );
       },
+    );
+  }
+}
+
+/// Chip de un estado: con su color y un punto.
+class _ChipDeEstado extends StatelessWidget {
+  final String texto;
+  final Color color;
+  final bool conPunto;
+  final bool elegido;
+  final VoidCallback alTocar;
+
+  const _ChipDeEstado({
+    required this.texto,
+    required this.color,
+    required this.conPunto,
+    required this.elegido,
+    required this.alTocar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colores = context.coloresTechhelp;
+
+    return Semantics(
+      button: true,
+      selected: elegido,
+      label: texto,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          alTocar();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            color: elegido ? color.withValues(alpha: 0.18) : Colors.transparent,
+            border: Border.all(
+              color: elegido ? color : colores.borde,
+              width: elegido ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (conPunto) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 7),
+              ],
+              Text(
+                texto,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: elegido ? FontWeight.w700 : FontWeight.w500,
+                  color: elegido ? color : colores.textoSecundario,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botón compacto que abre un menú con las opciones.
+class _PildoraDeMenu<T> extends StatelessWidget {
+  final IconData icono;
+  final String titulo;
+  final T valor;
+  final T valorPorDefecto;
+  final Map<T, String> opciones;
+  final ValueChanged<T> alElegir;
+  final bool mostrarSiempreElValor;
+
+  const _PildoraDeMenu({
+    required this.icono,
+    required this.titulo,
+    required this.valor,
+    required this.valorPorDefecto,
+    required this.opciones,
+    required this.alElegir,
+    this.mostrarSiempreElValor = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colores = context.coloresTechhelp;
+    final esquema = Theme.of(context).colorScheme;
+
+    final estaActivo = valor != valorPorDefecto && opciones.containsKey(valor);
+    final texto = (estaActivo || mostrarSiempreElValor)
+        ? (opciones[valor] ?? titulo)
+        : titulo;
+    final colorDelTexto = estaActivo ? esquema.primary : colores.textoSecundario;
+
+    return PopupMenuButton<T>(
+      tooltip: titulo,
+      initialValue: opciones.containsKey(valor) ? valor : null,
+      onSelected: alElegir,
+      itemBuilder: (_) => [
+        for (final opcion in opciones.entries)
+          PopupMenuItem<T>(
+            value: opcion.key,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 22,
+                  child: opcion.key == valor
+                      ? Icon(Icons.check, size: 18, color: esquema.primary)
+                      : null,
+                ),
+                Flexible(child: Text(opcion.value)),
+              ],
+            ),
+          ),
+      ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 240),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            color: estaActivo
+                ? esquema.primary.withValues(alpha: 0.14)
+                : colores.superficieTarjeta,
+            border: Border.all(
+              color: estaActivo ? esquema.primary : colores.borde,
+              width: estaActivo ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icono, size: 18, color: colorDelTexto),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  texto,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: estaActivo ? FontWeight.w700 : FontWeight.w500,
+                    color: colorDelTexto,
+                  ),
+                ),
+              ),
+              Icon(Icons.arrow_drop_down, size: 20, color: colorDelTexto),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

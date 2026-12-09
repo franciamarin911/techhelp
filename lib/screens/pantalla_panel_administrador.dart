@@ -18,6 +18,7 @@ import 'package:techhelp/widgets/estados_de_pantalla.dart';
 import 'package:techhelp/widgets/lista_paginada_de_solicitudes.dart';
 import 'package:techhelp/widgets/tarjeta_conteo.dart';
 import 'package:techhelp/widgets/tarjeta_ticket.dart';
+import 'package:techhelp/widgets/controles_seleccion.dart';
 
 class PantallaPanelAdministrador extends StatefulWidget {
   final PerfilUsuario perfil;
@@ -65,9 +66,8 @@ class _EstadoPantallaPanelAdministrador
   }
 
   Future<void> _abrirPantalla(Widget pantalla) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => pantalla),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => pantalla));
 
     if (!mounted) return;
     _recargarLaLista();
@@ -156,9 +156,11 @@ class _EstadoPantallaPanelAdministrador
     final colores = context.coloresTechhelp;
 
     // Los conteos solo consideran solicitudes que no están eliminadas.
-    final ticketsVigentes =
-        todosLosTickets.where((ticket) => !ticket.estaEliminado).toList();
-    final cantidadDeEliminadas = todosLosTickets.length - ticketsVigentes.length;
+    final ticketsVigentes = todosLosTickets
+        .where((ticket) => !ticket.estaEliminado)
+        .toList();
+    final cantidadDeEliminadas =
+        todosLosTickets.length - ticketsVigentes.length;
 
     final conteoPorEstado = _contarPorEstado(ticketsVigentes);
     final pendientes = conteoPorEstado[EstadosTicket.pendiente] ?? 0;
@@ -167,8 +169,9 @@ class _EstadoPantallaPanelAdministrador
     final resueltos = conteoPorEstado[EstadosTicket.resuelto] ?? 0;
     final canceladas = conteoPorEstado[EstadosTicket.cancelado] ?? 0;
 
-    final ticketsParaLaLista =
-        _mostrarEliminadas ? todosLosTickets : ticketsVigentes;
+    final ticketsParaLaLista = _mostrarEliminadas
+        ? todosLosTickets.where((ticket) => ticket.estaEliminado).toList()
+        : ticketsVigentes;
 
     final encabezado = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -266,12 +269,19 @@ class _EstadoPantallaPanelAdministrador
           'Todas las solicitudes',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Mostrar eliminadas'),
-          value: _mostrarEliminadas,
-          onChanged: (valor) => setState(() => _mostrarEliminadas = valor),
+                const SizedBox(height: 12),
+        SelectorSegmentado<bool>(
+          opciones: {
+            false: 'Vigentes (${ticketsVigentes.length})',
+            true: 'Eliminadas ($cantidadDeEliminadas)',
+          },
+          valorElegido: _mostrarEliminadas,
+          alElegir: (valor) {
+            setState(() => _mostrarEliminadas = valor);
+            _controladorDeLista.cambiarFiltro(_controladorDeLista.filtro);
+          },
         ),
+        const SizedBox(height: 4),
       ],
     );
 
@@ -285,31 +295,10 @@ class _EstadoPantallaPanelAdministrador
     );
   }
 
-  Widget _construirTarjeta(Ticket ticket) {
-    final tarjeta = TarjetaTicket(
+    Widget _construirTarjeta(Ticket ticket) {
+    return TarjetaTicket(
       ticket: ticket,
       alTocar: () => _abrirDetalle(ticket),
-    );
-
-    if (!ticket.estaEliminado) return tarjeta;
-
-    // Las eliminadas se ven atenuadas y con una nota.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 4),
-          child: Text(
-            'Eliminada',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: context.coloresTechhelp.textoSecundario,
-            ),
-          ),
-        ),
-        Opacity(opacity: 0.55, child: tarjeta),
-      ],
     );
   }
 }

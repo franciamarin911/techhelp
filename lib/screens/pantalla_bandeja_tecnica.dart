@@ -12,6 +12,7 @@ import 'package:techhelp/widgets/esqueletos.dart';
 import 'package:techhelp/widgets/estados_de_pantalla.dart';
 import 'package:techhelp/widgets/lista_paginada_de_solicitudes.dart';
 import 'package:techhelp/widgets/tarjeta_ticket.dart';
+import 'package:techhelp/widgets/boton_de_accion.dart';
 
 class PantallaBandejaTecnica extends StatefulWidget {
   final PerfilUsuario perfil;
@@ -19,7 +20,8 @@ class PantallaBandejaTecnica extends StatefulWidget {
   const PantallaBandejaTecnica({super.key, required this.perfil});
 
   @override
-  State<PantallaBandejaTecnica> createState() => _EstadoPantallaBandejaTecnica();
+  State<PantallaBandejaTecnica> createState() =>
+      _EstadoPantallaBandejaTecnica();
 }
 
 class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
@@ -94,9 +96,8 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
     setState(() => _idDeLaSolicitudQueSeEstaTomando = null);
     _recargarListas();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensajeParaLaPersona)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensajeParaLaPersona)));
   }
 
   @override
@@ -115,7 +116,7 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
             ),
             IconButton(
               tooltip: 'Cerrar sesión',
-              icon: const Icon(Icons.logout),
+              icon: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
               onPressed: () => cerrarSesionYVolverAlLogin(context),
             ),
           ],
@@ -196,8 +197,10 @@ class _EstadoPantallaBandejaTecnica extends State<PantallaBandejaTecnica> {
               ),
               if (conBotonParaTomar) ...[
                 const SizedBox(height: 8),
-                BotonPrincipal(
+                BotonDeAccion(
                   texto: 'Tomar solicitud',
+                  icono: Icons.pan_tool_alt_outlined,
+                  tipo: TipoDeAccion.exito,
                   estaCargando: _idDeLaSolicitudQueSeEstaTomando == ticket.id,
                   alPresionar: _idDeLaSolicitudQueSeEstaTomando == null
                       ? () => _tomarSolicitudDesdeLaLista(ticket)

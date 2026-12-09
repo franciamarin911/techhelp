@@ -294,7 +294,7 @@ class _EstadoPantallaUsuarios extends State<PantallaUsuarios> {
                 children: [
                   TextField(
                     decoration: const InputDecoration(
-                      hintText: 'Buscar por nombre o correo',
+                      hintText: 'Buscar nombre o correo',
                       prefixIcon: Icon(Icons.search),
                     ),
                     onChanged: (valor) => setState(() {
