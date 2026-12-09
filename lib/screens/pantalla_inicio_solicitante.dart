@@ -108,7 +108,7 @@ class _EstadoPantallaInicioSolicitante
           ),
           IconButton(
             tooltip: 'Cerrar sesión',
-            icon: const Icon(Icons.logout),
+            icon: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
             onPressed: () => cerrarSesionYVolverAlLogin(context),
           ),
         ],

@@ -236,14 +236,6 @@ class _EstadoPantallaInicioSesion extends State<PantallaInicioSesion> {
                   child: const Text('Crear cuenta de estudiante'),
                 ),
                 const SizedBox(height: 32),
-                Text(
-                  'Prototipo académico independiente. No es una plataforma '
-                  'oficial. Datos ficticios.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.coloresTechhelp.textoSecundario,
-                  ),
-                ),
               ],
             ),
           ),
