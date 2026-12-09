@@ -6,7 +6,6 @@ import 'package:techhelp/screens/pantalla_detalle_ticket.dart';
 import 'package:techhelp/services/servicio_tickets.dart';
 import 'package:techhelp/utils/filtro_solicitudes.dart';
 import 'package:techhelp/utils/navegacion.dart';
-import 'package:techhelp/widgets/boton_principal.dart';
 import 'package:techhelp/widgets/boton_tema.dart';
 import 'package:techhelp/widgets/esqueletos.dart';
 import 'package:techhelp/widgets/estados_de_pantalla.dart';
