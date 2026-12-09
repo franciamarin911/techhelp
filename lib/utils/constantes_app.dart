@@ -54,7 +54,7 @@ class EnlacesApp {
   EnlacesApp._();
 
   /// Dirección publicada de la web. La completarás en la Parte F.
-  static const String direccionWeb = 'https://CAMBIAR.vercel.app';
+  static const String direccionWeb = 'https://techhelp-six.vercel.app';
 
   static String get confirmacionDeRegistro {
     if (Plataforma.esWeb) return '${Uri.base.origin}/';
